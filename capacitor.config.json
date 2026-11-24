@@ -1,0 +1,11 @@
+{
+  "appId": "com.pawfies.game",
+  "appName": "Pawfies",
+  "webDir": "www",
+  "server": {
+    "androidScheme": "https"
+  },
+  "android": {
+    "allowMixedContent": false
+  }
+}
