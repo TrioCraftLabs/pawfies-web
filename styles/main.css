@@ -4,3 +4,25 @@
 .web-ad-dialog{width:min(86vw,360px);max-height:85dvh;overflow:auto;border:1px solid #98a6b7;border-radius:20px;padding:24px;background:#172338;color:#fff;font:inherit;text-align:center;box-sizing:border-box;box-shadow:0 12px 50px #0008}.web-ad-dialog::backdrop{background:#000a}.web-ad-dialog h2{font-size:1.3rem;margin:0 0 12px}.web-ad-dialog p{font-size:1rem;line-height:1.5;margin:0 0 14px}.web-ad-dialog button{display:block;width:100%;margin:10px 0 0;padding:12px;border:0;border-radius:12px;background:#bce9d4;color:#16352d;font:inherit;font-weight:bold;cursor:pointer}.web-ad-dialog button+button{background:#35445e;color:white}
 
 #rewardAdButton[hidden]{display:none!important}#rewardAdStatus:empty{display:none}#rewardAdStatus{font-size:12px;margin:0;text-align:center}
+
+body.loading-state,
+body:has(.loading) {
+    overflow: hidden;
+    height: 100dvh;
+}
+
+body.loading-state #app,
+body:has(.loading) #app,
+#page:has(.loading) {
+    overflow: hidden;
+    height: 100dvh;
+}
+
+#play[style*="visibility: hidden"],
+#play[hidden] {
+    position: absolute !important;
+    top: 0 !important;
+    left: 0 !important;
+    pointer-events: none !important;
+}
+
