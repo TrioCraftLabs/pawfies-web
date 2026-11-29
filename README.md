@@ -48,5 +48,29 @@ Browser smoke checks in a headless Chromium mobile viewport, using an in-memory 
 Original rewarded-ad mocks remain development-only; no actual ads, payment or network analytics integration is added. Web progress is stored in localStorage using the original save key; native Capacitor Preferences data will not migrate automatically. Browser haptics depend on device support. Daily chest uses the existing source rule, now exposed in the UI; individual goal coin payouts are not added. Native Android build and store assets are not part of this conversion. Check the original privacy notice for accuracy before publishing. The supplied game assets (including audio) were not modified.
 
 
+## Local Windows Android Build (APK & AAB)
+
+All Android builds run locally on Windows using Node.js 22+, Microsoft OpenJDK 21 (`D:\GameStudio\JDK21`), Android SDK (`D:\GameStudio\AndroidSDK`), Gradle 8.14.3 (`D:\GameStudio\Gradle`), and Capacitor 8.6.2.
+
+One-click batch files in the project root:
+
+- `SETUP.bat` — installs dependencies (if missing), runs `npm test`, and initializes `android/` (`npm run android:init`).
+- `BUILD-APK.bat` — runs `npm test`, compiles the debug APK (`npm run android:apk`), and copies it to `D:\GameStudio\APK\PawfiesWeb-v1.2.0-debug.apk`.
+- `BUILD-AAB.bat` — builds a signed release AAB (`npm run android:aab`) when release signing is configured and copies it to `D:\GameStudio\AAB\PawfiesWeb-v1.2.0-release.aab`.
+- `OPEN-ANDROID.bat` — opens `android\` in Android Studio (`npm run android:open`).
+
+npm commands:
+
+- `npm install` — install Capacitor, `@capacitor/assets`, and `@capacitor-community/admob`.
+- `npm test` — run all automated Node.js unit tests (`tests/*.test.js`).
+- `npm run build` — bundle offline web assets and `vendor/phaser.js` into `www/`.
+- `npm run android:init` — build `www/`, initialize `android/` (if missing), generate icons/splash screens, configure portrait/AdMob/version/adaptive icons, and sync Capacitor.
+- `npm run android:sync` — rebuild `www/`, run `scripts/configure-android.mjs`, and sync Capacitor plugins.
+- `npm run android:open` — open `android/` in Android Studio.
+- `npm run android:apk` — run `npm run android:sync` and compile `android\app\build\outputs\apk\debug\app-debug.apk`.
+- `npm run android:aab` — run `npm run android:sync` and compile a verified signed release AAB (requires release signing configuration).
+
+See [LOCAL-BUILD.md](LOCAL-BUILD.md), [ANDROID-RELEASE.md](ANDROID-RELEASE.md), and [ANDROID-ADMOB.md](ANDROID-ADMOB.md) for full Windows setup, signed AAB instructions, and AdMob configuration.
+
 ## Web advertising update
-See `WEB-ADS.md` for local demo mode, approved Google H5 ads setup, consent and release requirements. Live ads are disabled by default. Native AdMob integration is not included.
+See [WEB-ADS.md](WEB-ADS.md) for local demo mode, approved Google H5 ads setup, consent and release requirements. Live ads are disabled by default. Native Android AdMob integration is documented in [ANDROID-ADMOB.md](ANDROID-ADMOB.md).
