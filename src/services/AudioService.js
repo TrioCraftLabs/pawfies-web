@@ -11,6 +11,23 @@ export class AudioService {
     setSoundManager(sm) {
         this.soundManager = sm;
     }
+    suspend() {
+        try {
+            this.stopBgm();
+            if (this.ctx && this.ctx.state === 'running') {
+                this.ctx.suspend().catch(() => { });
+            }
+        }
+        catch { }
+    }
+    resume() {
+        try {
+            if (this.enabled && this.ctx && this.ctx.state === 'suspended') {
+                this.ctx.resume().catch(() => { });
+            }
+        }
+        catch { }
+    }
     getAudioContext() {
         if (typeof window === 'undefined')
             return null;

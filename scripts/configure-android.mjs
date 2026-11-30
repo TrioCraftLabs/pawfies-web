@@ -52,13 +52,14 @@ if(existsSync(resDir)){
     }
   }
 
-  // 3. Set adaptive icon XML to use full-bleed mipmap resources without shrinking insets
+  // 3. Set adaptive icon XML to use full-bleed mipmap resources + Android 13+ monochrome layer
   const mipmapAny=new URL('mipmap-anydpi-v26/',resDir);
   if(!existsSync(mipmapAny))await mkdir(mipmapAny,{recursive:true});
   const adaptiveXml=`<?xml version="1.0" encoding="utf-8"?>
 <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
     <background android:drawable="@mipmap/ic_launcher_background" />
     <foreground android:drawable="@mipmap/ic_launcher_foreground" />
+    <monochrome android:drawable="@drawable/ic_launcher_monochrome" />
 </adaptive-icon>
 `;
   await writeFile(new URL('ic_launcher.xml',mipmapAny),adaptiveXml);

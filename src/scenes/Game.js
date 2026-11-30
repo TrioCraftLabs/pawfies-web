@@ -69,6 +69,7 @@ export class GameScene extends Phaser.Scene {
     // Save & Persistence
     saveManager = SaveManager.getInstance();
     shouldResume = false;
+    autoPlayBgm = true;
     tutorialHandContainer;
     constructor() {
         super({ key: 'GameScene' });
@@ -83,7 +84,9 @@ export class GameScene extends Phaser.Scene {
         const save = SaveManager.getInstance().getSave();
         this.audioService = new AudioService(save.settings.sound, save.settings.music);
         this.audioService.setSoundManager(this.sound);
-        this.audioService.playBgm();
+        if (this.autoPlayBgm) {
+            this.audioService.playBgm();
+        }
         this.hapticsService = new HapticsService(save.settings.vibration);
         this.activePets.clear();
         this.liveParticles = [];
@@ -141,19 +144,32 @@ export class GameScene extends Phaser.Scene {
     }
     createGhostHandTutorial() {
         const jar = GameConfig.jar;
-        this.tutorialHandContainer = this.add.container(260, jar.spawnY + 60);
+        this.tutorialHandContainer = this.add.container(250, jar.spawnY + 96);
         this.tutorialHandContainer.setDepth(60);
-        const handGfx = this.add.graphics();
-        handGfx.fillStyle(0xffffff, 0.95);
-        handGfx.fillRoundedRect(-16, -20, 32, 40, 10);
-        handGfx.fillTriangle(0, -32, -14, -16, 14, -16);
-        handGfx.lineStyle(3, 0x4a154b, 1);
-        handGfx.strokeRoundedRect(-16, -20, 32, 40, 10);
-        this.tutorialHandContainer.add(handGfx);
+        const guideGfx = this.add.graphics();
+        guideGfx.fillStyle(0x253b35, 0.16);
+        guideGfx.fillRoundedRect(-30, -14, 60, 32, 16);
+        guideGfx.fillStyle(0xfffaf1, 0.96);
+        guideGfx.fillRoundedRect(-30, -17, 60, 32, 16);
+        guideGfx.lineStyle(2.5, 0x256f57, 1);
+        guideGfx.strokeRoundedRect(-30, -17, 60, 32, 16);
+        // Subtle left & right slide chevrons + central drag thumb dot
+        guideGfx.lineStyle(2.5, 0x256f57, 0.95);
+        guideGfx.beginPath();
+        guideGfx.moveTo(-14, -6);
+        guideGfx.lineTo(-20, -1);
+        guideGfx.lineTo(-14, 4);
+        guideGfx.moveTo(14, -6);
+        guideGfx.lineTo(20, -1);
+        guideGfx.lineTo(14, 4);
+        guideGfx.strokePath();
+        guideGfx.fillStyle(0x256f57, 1);
+        guideGfx.fillCircle(0, -1, 5.5);
+        this.tutorialHandContainer.add(guideGfx);
         this.tweens.add({
             targets: this.tutorialHandContainer,
-            x: 460,
-            duration: 1100,
+            x: 470,
+            duration: 1150,
             yoyo: true,
             repeat: -1,
             ease: 'Sine.easeInOut'
@@ -1858,9 +1874,11 @@ export class GameScene extends Phaser.Scene {
             }
         }
         const runUpdate = this.runManager.update(delta, dangerCandidates);
-        this.scoreText.setText(`SCORE: ${runUpdate.score}`);
-        this.bestText.setText(`BEST: ${this.runManager.getBestScore()}`);
-        this.coinsText.setText(`COINS: ${this.getTotalWalletCoins()}`);
+        if (this.scoreText?.visible) {
+            this.scoreText.setText(`SCORE: ${runUpdate.score}`);
+            this.bestText.setText(`BEST: ${this.runManager.getBestScore()}`);
+            this.coinsText.setText(`COINS: ${this.getTotalWalletCoins()}`);
+        }
         if (runUpdate.danger.isDanger) {
             this.drawDangerLine(true);
             this.dangerLineGraphics.setAlpha(0.6 + 0.4 * Math.sin(time / 100));

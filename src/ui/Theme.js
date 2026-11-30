@@ -47,9 +47,9 @@ export const Theme = {
         topbarBorder: 0xFCE7F3,
     },
     fonts: {
-        heading: 'Nunito, sans-serif', // 700/800/900 weight
-        body: 'DM Sans, sans-serif', // 400/500/700 weight
-        display: 'Nunito, sans-serif', // Big display text
+        heading: '"Trebuchet MS", "Segoe UI", system-ui, sans-serif',
+        body: '"Segoe UI", system-ui, sans-serif',
+        display: '"Trebuchet MS", "Segoe UI", system-ui, sans-serif',
     },
     // Border radius presets
     radius: {
