@@ -45,6 +45,12 @@ export class AdPolicy {
             case 'streak_saver':
                 // Player-initiated, when available (every 14 days)
                 return !!state.streakSaverAvailable;
+            case 'double_over_coins':
+                return Number(state.earnedCoins) > 0 && !state.alreadyDoubledOverCoins;
+            case 'era_jump':
+                return Number(state.era) > 1 && Number(state.era) <= Math.max(1, Number(state.maxUnlockedEra) || 1);
+            case 'garden_double':
+                return !!state.canCollectGarden;
             default:
                 return false;
         }

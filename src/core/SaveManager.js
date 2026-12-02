@@ -1,3 +1,4 @@
+import { createDefaultGarden, GardenSystem } from './GardenSystem.js';
 export class MemoryStorageProvider {
     data = new Map();
     getItem(key) {
@@ -19,6 +20,8 @@ export function createDefaultSaveData(now = Date.now()) {
             coins: 0,
             bestScore: 0,
             bestEra: 1,
+            chaosBestScore: 0,
+            chaosBestEra: 1,
             totalMerges: 0,
             createdAt: now
         },
@@ -51,7 +54,8 @@ export function createDefaultSaveData(now = Date.now()) {
             adsRemoved: false
         },
         currentRun: null,
-        tutorialDone: false
+        tutorialDone: false,
+        garden: createDefaultGarden()
     };
 }
 export function migrateSaveData(raw) {
@@ -66,6 +70,8 @@ export function migrateSaveData(raw) {
             coins: typeof raw.profile?.coins === 'number' ? raw.profile.coins : defaultData.profile.coins,
             bestScore: typeof raw.profile?.bestScore === 'number' ? raw.profile.bestScore : defaultData.profile.bestScore,
             bestEra: typeof raw.profile?.bestEra === 'number' ? raw.profile.bestEra : defaultData.profile.bestEra,
+            chaosBestScore: typeof raw.profile?.chaosBestScore === 'number' ? raw.profile.chaosBestScore : defaultData.profile.chaosBestScore,
+            chaosBestEra: typeof raw.profile?.chaosBestEra === 'number' ? raw.profile.chaosBestEra : defaultData.profile.chaosBestEra,
             totalMerges: typeof raw.profile?.totalMerges === 'number' ? raw.profile.totalMerges : defaultData.profile.totalMerges,
             createdAt: typeof raw.profile?.createdAt === 'number' ? raw.profile.createdAt : defaultData.profile.createdAt
         },
@@ -94,7 +100,8 @@ export function migrateSaveData(raw) {
             adsRemoved: typeof raw.ads?.adsRemoved === 'boolean' ? raw.ads.adsRemoved : defaultData.ads.adsRemoved
         },
         currentRun: raw.currentRun && typeof raw.currentRun === 'object' ? raw.currentRun : null,
-        tutorialDone: typeof raw.tutorialDone === 'boolean' ? raw.tutorialDone : defaultData.tutorialDone
+        tutorialDone: typeof raw.tutorialDone === 'boolean' ? raw.tutorialDone : defaultData.tutorialDone,
+        garden: GardenSystem.ensureGarden(raw.garden)
     };
     if (!result.collection.claimedEraRewards) {
         result.collection.claimedEraRewards = [];
@@ -164,10 +171,19 @@ export class SaveManager {
         }
         return false;
     }
-    recordRunResults(score, era, mergesCount) {
+    recordRunResults(score, era, mergesCount, mode = 'classic') {
         let isNewBestScore = false;
         let isNewBestEra = false;
-        if (score > this.currentSave.profile.bestScore) {
+        if (mode === 'chaos') {
+            if (score > (this.currentSave.profile.chaosBestScore || 0)) {
+                this.currentSave.profile.chaosBestScore = score;
+                isNewBestScore = true;
+            }
+            if (era > (this.currentSave.profile.chaosBestEra || 1)) {
+                this.currentSave.profile.chaosBestEra = era;
+            }
+        }
+        else if (score > this.currentSave.profile.bestScore) {
             this.currentSave.profile.bestScore = score;
             isNewBestScore = true;
         }

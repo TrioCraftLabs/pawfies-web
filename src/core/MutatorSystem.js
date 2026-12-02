@@ -7,29 +7,59 @@ export class MutatorSystem {
      * Eras 8 to 12 include M1-M7 plus feature mutators.
      * Eras 13+ use a deterministic seeded selection of 5 mutators.
      */
-    static getActiveMutatorIds(era) {
+    static CHAOS_POOL = ['M1', 'M2', 'M3', 'M4', 'M6', 'M7'];
+    static getDailyChaosMutators(now = new Date()) {
+        const y = now.getFullYear();
+        const m = String(now.getMonth() + 1).padStart(2, '0');
+        const d = String(now.getDate()).padStart(2, '0');
+        const dateStr = `${y}-${m}-${d}`;
+        const seed = y * 10000 + (now.getMonth() + 1) * 100 + now.getDate();
+        const firstIdx = seed % this.CHAOS_POOL.length;
+        let secondIdx = (Math.floor(seed / 7) + 1) % this.CHAOS_POOL.length;
+        if (secondIdx === firstIdx) {
+            secondIdx = (firstIdx + 2) % this.CHAOS_POOL.length;
+        }
+        const ids = [this.CHAOS_POOL[firstIdx], this.CHAOS_POOL[secondIdx]];
+        const mutators = MutatorsConfigData.mutators.filter((item) => ids.includes(item.id));
+        return { dateStr, ids, mutators };
+    }
+    static getActiveMutatorIds(era, options = {}) {
         const eraNum = Math.max(1, Math.floor(era));
+        let ids = [];
         if (eraNum <= 7) {
             const scheduled = MutatorsConfigData.schedule[String(eraNum)];
-            return scheduled ? [...scheduled] : [];
+            ids = scheduled ? [...scheduled] : [];
         }
-        if (eraNum <= 12) {
+        else if (eraNum <= 12) {
             const base = ['M1', 'M2', 'M3', 'M4', 'M5', 'M6', 'M7'];
             // One feature mutator from M8 or M9
             const feature = eraNum % 2 === 0 ? 'M8' : 'M9';
-            return [...base, feature];
+            ids = [...base, feature];
         }
-        // Era 13+: seeded random 5 mutators from M1 to M9
-        const rng = new Mulberry32(eraNum * 1337);
-        const all = ['M1', 'M2', 'M3', 'M4', 'M5', 'M6', 'M7', 'M8', 'M9'];
-        const shuffled = [...all].sort(() => rng.next() - 0.5);
-        return shuffled.slice(0, 5);
+        else {
+            // Era 13+: seeded random 5 mutators from M1 to M9
+            const rng = new Mulberry32(eraNum * 1337);
+            const all = ['M1', 'M2', 'M3', 'M4', 'M5', 'M6', 'M7', 'M8', 'M9'];
+            const shuffled = [...all].sort(() => rng.next() - 0.5);
+            ids = shuffled.slice(0, 5);
+        }
+        if (options?.mode === 'chaos') {
+            const extra = Array.isArray(options.chaosMutators) && options.chaosMutators.length > 0
+                ? options.chaosMutators
+                : this.getDailyChaosMutators().ids;
+            for (const mId of extra) {
+                if (!ids.includes(mId)) {
+                    ids.push(mId);
+                }
+            }
+        }
+        return ids;
     }
     /**
      * Gets details and calculated intensities for active mutators in an era.
      */
-    static getActiveMutators(era) {
-        const activeIds = this.getActiveMutatorIds(era);
+    static getActiveMutators(era, options = {}) {
+        const activeIds = this.getActiveMutatorIds(era, options);
         return activeIds.map((id) => {
             const cfg = MutatorsConfigData.mutators.find((m) => m.id === id);
             const intensity = this.calculateIntensity(id, era);
@@ -61,15 +91,15 @@ export class MutatorSystem {
                 return 1.0;
         }
     }
-    static getGravityY(era) {
-        const active = this.getActiveMutatorIds(era);
+    static getGravityY(era, options = {}) {
+        const active = this.getActiveMutatorIds(era, options);
         if (!active.includes('M4')) {
             return 1.10;
         }
         return this.calculateIntensity('M4', era);
     }
-    static getDangerLimitMs(era) {
-        const active = this.getActiveMutatorIds(era);
+    static getDangerLimitMs(era, options = {}) {
+        const active = this.getActiveMutatorIds(era, options);
         if (!active.includes('M5')) {
             return 2000;
         }
@@ -79,8 +109,8 @@ export class MutatorSystem {
      * Evaluates wind force pulse for M6 Breeze.
      * Gentle horizontal wind pulses every 8s for 2s.
      */
-    static getBreezeWind(era, timeMs) {
-        const active = this.getActiveMutatorIds(era);
+    static getBreezeWind(era, timeMs, options = {}) {
+        const active = this.getActiveMutatorIds(era, options);
         if (!active.includes('M6'))
             return 0;
         const cycle = timeMs % 8000;
@@ -98,8 +128,8 @@ export class MutatorSystem {
     /**
      * Rolls for a mutation on spawn based on active mutator chances.
      */
-    static rollMutation(era, rng) {
-        const active = this.getActiveMutatorIds(era);
+    static rollMutation(era, rng, options = {}) {
+        const active = this.getActiveMutatorIds(era, options);
         if (active.includes('M2')) {
             const bombChance = this.calculateIntensity('M2', era);
             if (rng.next() < bombChance)

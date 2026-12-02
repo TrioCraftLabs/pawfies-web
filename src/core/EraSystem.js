@@ -44,7 +44,24 @@ export class EraSystem {
     static calculateCleanseScore(tier) {
         return (tier * (tier + 1)) / 2;
     }
-    reset() {
-        this.currentEra = 1;
+    reset(startingEra = 1) {
+        this.currentEra = Math.max(1, Math.floor(startingEra));
+    }
+    /**
+     * Coin cost to checkpoint-start at an already unlocked Era.
+     * Era 1 is always free; Era 2+ scale linearly up to 600 Coins.
+     */
+    static getEraJumpCost(era) {
+        const safeEra = Math.max(1, Math.floor(Number(era) || 1));
+        if (safeEra <= 1) return 0;
+        return Math.min(600, (safeEra - 1) * 100);
+    }
+    static getAvailableJumpEras(bestEra = 1) {
+        const maxEra = Math.max(1, Math.floor(Number(bestEra) || 1));
+        const eras = [];
+        for (let e = 1; e <= maxEra; e++) {
+            eras.push(e);
+        }
+        return eras;
     }
 }

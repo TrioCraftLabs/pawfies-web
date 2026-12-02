@@ -8,15 +8,20 @@ export class SpawnSystem {
     recentSpawns = [];
     maxSameInRow = 3;
     currentEra = 1;
+    runOptions = {};
     consecutiveNonMerges = 0;
-    constructor(rng, era = 1) {
+    constructor(rng, era = 1, options = {}) {
         this.rng = rng ?? new Mulberry32();
         this.currentEra = era;
+        this.runOptions = options && typeof options === 'object' ? { ...options } : {};
         this.currentPet = this.generatePet();
         this.nextPet = this.generatePet();
     }
-    setEra(era) {
+    setEra(era, options) {
         this.currentEra = Math.max(1, era);
+        if (options && typeof options === 'object') {
+            this.runOptions = { ...options };
+        }
     }
     getWeightsForEra(era) {
         const weights = new Map();
@@ -125,7 +130,7 @@ export class SpawnSystem {
         // 1 in 60 spawns is shiny
         const isShiny = this.rng.next() < 1 / 60;
         // Roll for mutators (Lucky, Bomb, Wild, Sticky)
-        const mutation = MutatorSystem.rollMutation(this.currentEra, this.rng);
+        const mutation = MutatorSystem.rollMutation(this.currentEra, this.rng, this.runOptions);
         return {
             tier,
             isShiny,

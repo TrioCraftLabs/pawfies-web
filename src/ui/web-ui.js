@@ -6,6 +6,10 @@ import { DailyRewardSystem as Daily } from '../core/DailyRewardSystem.js';
 import { GoalsSystem as Goals } from '../core/GoalsSystem.js';
 import { CollectionSystem as Collection } from '../core/CollectionSystem.js';
 import { SkinGenerator } from '../core/SkinGenerator.js';
+import { GardenSystem } from '../core/GardenSystem.js';
+import { EraSystem } from '../core/EraSystem.js';
+import { MutatorSystem } from '../core/MutatorSystem.js';
+import { i18n, I18nService } from '../services/I18n.js';
 import { getEraPetInfo } from '../config/index.js';
 
 const $ = (id) => document.getElementById(id);
@@ -26,6 +30,7 @@ const PRIVACY_HTML = `<div class="privacy-copy">
   <p>An active internet connection is required to open and play Pawfies. When online and permitted, Google Mobile Ads may process device identifiers, IP address, diagnostics and ad interactions.</p>
 </div>`;
 
+const t = (key, params = {}) => i18n.t(key, params);
 let game;
 let active;
 let music;
@@ -36,6 +41,8 @@ let lastHud = '';
 let lastEra = 0;
 let modalType = '';
 let networkGate;
+let lobbyMode = 'classic';
+let selectedJumpEra = 0;
 
 function suspendAllAudio() {
   music?.pause();
@@ -143,6 +150,7 @@ export function initUI(engine) {
   });
   void networkGate.ensureReady().then(() => {
     void ads.initialize();
+    i18n.setLanguage(save().settings?.language || 'en');
     home();
   });
 }
@@ -173,7 +181,7 @@ function wallet() {
 }
 
 function header(title) {
-  return `<header class="top">${button('back', `${svgIcon('back')}<span>Home</span>`, 'back')}${wallet()}</header><div><div class="eyebrow">Pawfies / ${esc(title)}</div><h2>${esc(title)}</h2></div>`;
+  return `<header class="top">${button('back', `${svgIcon('back')}<span>${esc(t('home'))}</span>`, 'back')}${wallet()}</header><div><div class="eyebrow">Pawfies / ${esc(title)}</div><h2>${esc(title)}</h2></div>`;
 }
 
 function page(name, html) {
@@ -183,6 +191,17 @@ function page(name, html) {
   $('page').hidden = false;
   bind('back', home);
   window.scrollTo(0, 0);
+}
+
+function confirmNewRun(onConfirm) {
+  if (save().currentRun) {
+    dialog('confirm', 'Start over?', 'Your saved run will be replaced.', [
+      ['cancel', 'Keep my run', closeModal],
+      ['yes', t('start_new_run'), onConfirm, 'primary'],
+    ]);
+  } else {
+    onConfirm();
+  }
 }
 
 export function home() {
@@ -204,45 +223,183 @@ export function home() {
   closeModal();
 
   const s = save();
+  i18n.setLanguage(s.settings?.language || 'en');
+  s.garden = GardenSystem.ensureGarden(s.garden);
   Goals.syncDailyGoals(s.goals, s.profile.bestEra, s.profile.bestScore);
   manager().save();
+
   const ready = Daily.checkState(s.daily).status !== 'ALREADY_CLAIMED';
   const count = s.goals.items.filter((g) => g.completed).length;
+  const gardenReady = GardenSystem.canCollectToday(s.garden);
+  const gardenYield = GardenSystem.getDailyHarvestCoins(s.garden, s.collection);
+  const unlockedTotal = GardenSystem.countUnlockedPets(s.collection);
+  const bestEra = Math.max(1, s.profile.bestEra || 1);
+  if (!selectedJumpEra || selectedJumpEra < 1 || selectedJumpEra > bestEra) {
+    selectedJumpEra = bestEra;
+  }
+
+  const companion = s.garden.featuredPet || { era: 1, tier: 1 };
+  const showcaseEra = lobbyMode === 'erajump' ? selectedJumpEra : companion.era;
+  const showcaseTier = lobbyMode === 'erajump' ? Math.min(12, Math.max(6, Math.min(12, bestEra + 5))) : companion.tier;
+  const showcaseInfo = getEraPetInfo(showcaseTier, showcaseEra);
+  const showcaseSkin = SkinGenerator.getEraSkin(showcaseEra);
+  const bestVal = lobbyMode === 'chaos' ? s.profile.chaosBestScore || 0 : s.profile.bestScore;
+  const bestLabel = lobbyMode === 'chaos' ? t('chaos_best') : t('best');
+  const chaosDaily = MutatorSystem.getDailyChaosMutators();
+  const jumpCost = EraSystem.getEraJumpCost(selectedJumpEra);
+  const canAdJump = ads.isReady() && AdPolicy.canShowRewarded('era_jump', { era: selectedJumpEra, maxUnlockedEra: bestEra });
+
+  let modeContextHtml = `<span class="context-chip">${esc(t('era', { n: bestEra, name: SkinGenerator.getEraSkin(bestEra).name }))}</span>`;
+  let playCtaLabel = `${svgIcon('play')}<span>${esc(t('play'))}</span>`;
+  let secondaryJumpHtml = '';
+
+  if (lobbyMode === 'chaos') {
+    const mNames = chaosDaily.mutators.map((m) => m.name).join(' + ');
+    modeContextHtml = `<div class="context-chip context-chaos">${svgIcon('bolt')}<span>${esc(t('chaos_badge', { names: mNames }))}</span></div>`;
+    playCtaLabel = `${svgIcon('bolt')}<span>${esc(t('mode_chaos'))}</span>`;
+  } else if (lobbyMode === 'erajump') {
+    if (bestEra < 2) {
+      modeContextHtml = `<div class="context-chip">${svgIcon('compass')}<span>${esc(t('erajump_locked'))}</span></div>`;
+    } else {
+      modeContextHtml = `<div class="erajump-bar">
+        <button class="step-btn" id="jump-prev" aria-label="Previous era" ${selectedJumpEra <= 1 ? 'disabled' : ''}>${svgIcon('back')}</button>
+        <div class="erajump-mid"><b>Era ${selectedJumpEra}: ${esc(showcaseSkin.name)}</b><small>${jumpCost === 0 ? esc(t('mode_classic')) : `${jumpCost} ${esc(t('coins'))}`}</small></div>
+        <button class="step-btn step-next" id="jump-next" aria-label="Next era" ${selectedJumpEra >= bestEra ? 'disabled' : ''}>${svgIcon('back')}</button>
+      </div>`;
+      if (selectedJumpEra > 1) {
+        playCtaLabel = `${svgIcon('compass')}<span>${esc(t('erajump_play', { coins: fmt(jumpCost) }))}</span>`;
+        if (canAdJump) {
+          secondaryJumpHtml = button('play-erajump-ad', `${svgIcon('play')}<span>${esc(t('erajump_free_ad'))}</span>`, 'secondary play-sub-btn');
+        }
+      }
+    }
+  }
+
+  const ctaHtml = s.currentRun
+    ? `<div class="lobby-cta-row">
+        ${button('continue', `${svgIcon('play')}<span>${esc(t('resume_run'))}</span>`, 'play-3d')}
+        ${button('play-main', `${svgIcon('plus')}<span>${esc(t('start_new_run'))}</span>`, 'outline play-sub-btn')}
+      </div>${secondaryJumpHtml}`
+    : `<div class="lobby-cta-stack">
+        ${button('play-main', playCtaLabel, `play-3d ${lobbyMode === 'chaos' ? 'play-3d-chaos' : ''}`)}
+        ${secondaryJumpHtml}
+      </div>`;
 
   page(
     'home',
-    `<header class="top"><div class="brand"><img src="assets/ui/icon_192.png" alt=""> Pawfies</div>${wallet()}</header>
-    <section class="hero"><div class="eyebrow">Pet evolution</div><h1>Little pets.<br>Big magic.</h1><p>Drop, merge and discover a whole world of adorable friends.</p>${img(9, 1, 'hero-pet')}${img(3, 1, 'hero-small')}</section>
-    <div class="stack">${
-      s.currentRun
-        ? button('continue', `${svgIcon('play')}<span>Continue adventure</span>`, 'primary') + button('new', 'Start a new run', 'outline')
-        : button('new', `${svgIcon('play')}<span>Play now</span>`, 'primary')
-    }</div>
-    <div class="statgrid">
-      <div class="card"><div class="eyebrow">Best score</div><strong>${fmt(s.profile.bestScore)}</strong></div>
-      <div class="card"><div class="eyebrow">Best era</div><strong>${fmt(s.profile.bestEra)} <small style="font-size:12px">${esc(SkinGenerator.getEraSkin(s.profile.bestEra).name)}</small></strong></div>
-    </div>
-    <div class="section-head"><h3>Your pet garden</h3><span class="muted">Explore &amp; collect</span></div>
-    <div class="navgrid">
-      <button class="navcard" id="collection"><i>${svgIcon('paw')}</i><b>Collection</b><span>Discover every pet</span></button>
-      <button class="navcard" id="daily"><i>${svgIcon('gift')}</i><b>Daily reward</b><span>${ready ? 'Ready to claim' : 'Come back tomorrow'}</span></button>
-      <button class="navcard" id="goals"><i>${svgIcon('target')}</i><b>Daily goals</b><span>${count} / ${s.goals.items.length} complete</span></button>
-      <button class="navcard" id="settings"><i>${svgIcon('gear')}</i><b>Settings</b><span>Audio &amp; accessibility</span></button>
-    </div>
-    <p class="footnote">A cozy merge puzzle · Online play</p>`
+    `<div class="lobby" data-mode="${lobbyMode}">
+      <header class="lobby-top">
+        <button class="icon-pill" id="settings" aria-label="${esc(t('settings'))}">${svgIcon('gear')}</button>
+        <div class="lobby-stats">
+          <span class="stat-pill"><span class="stat-lbl">${esc(bestLabel)}</span> <b>${fmt(bestVal)}</b></span>
+          <button class="wallet-pill" id="wallet-jump">${svgIcon('coin')}<span>${fmt(s.profile.coins)}</span><i class="plus-dot">${svgIcon('plus')}</i></button>
+        </div>
+      </header>
+
+      <section class="lobby-stage" data-era="${showcaseEra}">
+        <div class="lobby-brand">
+          <img src="assets/ui/icon_192.png" alt="">
+          <div>
+            <div class="eyebrow">${esc(t('app_name'))}</div>
+            <h1>Pawfies</h1>
+          </div>
+        </div>
+
+        <div class="lobby-arena">
+          <div class="lobby-rail lobby-rail-left">
+            <button class="lobby-rail-btn ${gardenReady ? 'has-badge' : ''}" id="garden">
+              <i>${svgIcon('leaf')}</i>
+              <b>${esc(t('garden'))}</b>
+              <small>+${fmt(gardenYield)}</small>
+            </button>
+            <button class="lobby-rail-btn ${ready ? 'has-badge' : ''}" id="daily">
+              <i>${svgIcon('gift')}</i>
+              <b>${esc(t('daily_reward'))}</b>
+              <small>${esc(ready ? t('claim') : '7d')}</small>
+            </button>
+          </div>
+
+          <button class="lobby-pet-hero" id="lobby-mascot" aria-label="${esc(t('garden'))}">
+            <div class="pet-halo"></div>
+            <img src="${pet(showcaseTier, showcaseEra)}" alt="${esc(showcaseInfo.name)}" class="hero-pet-center">
+            <span class="pet-tag">${esc(showcaseInfo.name)} · Era ${showcaseEra}</span>
+          </button>
+
+          <div class="lobby-rail lobby-rail-right">
+            <button class="lobby-rail-btn" id="collection">
+              <i>${svgIcon('paw')}</i>
+              <b>${esc(t('collection'))}</b>
+              <small>${fmt(unlockedTotal)}/120</small>
+            </button>
+            <button class="lobby-rail-btn" id="goals">
+              <i>${svgIcon('target')}</i>
+              <b>${esc(t('daily_goals'))}</b>
+              <small>${count}/${s.goals.items.length}</small>
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <footer class="lobby-dock">
+        <div class="mode-pill" role="tablist" aria-label="Game mode">
+          <button class="mode-seg ${lobbyMode === 'classic' ? 'active' : ''}" data-mode="classic" role="tab" aria-selected="${lobbyMode === 'classic'}">${svgIcon('play')}<span>${esc(t('mode_classic'))}</span></button>
+          <button class="mode-seg ${lobbyMode === 'chaos' ? 'active' : ''}" data-mode="chaos" role="tab" aria-selected="${lobbyMode === 'chaos'}">${svgIcon('bolt')}<span>${esc(t('mode_chaos'))}</span></button>
+          <button class="mode-seg ${lobbyMode === 'erajump' ? 'active' : ''}" data-mode="erajump" role="tab" aria-selected="${lobbyMode === 'erajump'}">${svgIcon('compass')}<span>${esc(t('mode_erajump'))}</span></button>
+        </div>
+        <div class="mode-context">${modeContextHtml}</div>
+        <div class="lobby-cta">${ctaHtml}</div>
+      </footer>
+    </div>`
   );
 
-  bind('continue', () => start(true));
-  bind('new', () => {
-    if (s.currentRun) {
-      dialog('confirm', 'Start over?', 'Your saved run will be replaced.', [
-        ['cancel', 'Keep my run', closeModal],
-        ['yes', 'Start new run', () => start(false), 'primary'],
-      ]);
-    } else {
-      start(false);
+  for (const el of document.querySelectorAll('.mode-seg')) {
+    el.addEventListener('click', () => {
+      lobbyMode = el.dataset.mode || 'classic';
+      home();
+    });
+  }
+  bind('jump-prev', () => {
+    if (selectedJumpEra > 1) {
+      selectedJumpEra -= 1;
+      home();
     }
   });
+  bind('jump-next', () => {
+    if (selectedJumpEra < bestEra) {
+      selectedJumpEra += 1;
+      home();
+    }
+  });
+  bind('continue', () => start(true));
+  bind('play-main', () => {
+    confirmNewRun(() => {
+      if (lobbyMode === 'chaos') {
+        start(false, { startEra: 1, mode: 'chaos', chaosMutators: chaosDaily.ids });
+        return;
+      }
+      if (lobbyMode === 'erajump' && selectedJumpEra > 1) {
+        if (!manager().spendCoins(jumpCost)) {
+          toast(`Need ${jumpCost} coins`);
+          return;
+        }
+        manager().save();
+        start(false, { startEra: selectedJumpEra, mode: 'classic' });
+        return;
+      }
+      start(false, { startEra: 1, mode: 'classic' });
+    });
+  });
+  bind('play-erajump-ad', () => {
+    confirmNewRun(async () => {
+      if (ads.busy) return;
+      if (await requestReward('era_jump', null)) {
+        start(false, { startEra: selectedJumpEra, mode: 'classic' });
+      }
+    });
+  });
+  bind('wallet-jump', garden);
+  bind('lobby-mascot', garden);
+  bind('garden', garden);
   bind('collection', () => collection(1));
   bind('daily', daily);
   bind('goals', goals);
@@ -250,7 +407,7 @@ export function home() {
   syncMusic();
 }
 
-function start(resume) {
+function start(resume, runOptions = {}) {
   if (ads.busy || networkGate?.blocked) return;
   void (networkGate ? networkGate.check() : Promise.resolve(true)).then((ok) => {
     if (!ok || ads.busy || networkGate?.blocked) return;
@@ -271,7 +428,12 @@ function start(resume) {
     const bounds = $('game-container').getBoundingClientRect();
     game.scale.setParentSize(bounds.width, bounds.height);
     game.scale.refresh();
-    game.scene.start('GameScene', { resume });
+    game.scene.start('GameScene', {
+      resume,
+      startEra: runOptions.startEra ?? 1,
+      mode: runOptions.mode ?? 'classic',
+      chaosMutators: runOptions.chaosMutators ?? []
+    });
     syncMusic();
   });
 }
@@ -452,7 +614,7 @@ function adHooks(scene = active) {
     onClose() {
       $('app').inert = false;
       game.sound.mute = oldMute;
-      if (paused && scene.scene.isPaused()) scene.scene.resume();
+      if (paused && scene?.scene?.isPaused()) scene.scene.resume();
       syncMusic();
     },
   };
@@ -513,23 +675,234 @@ export function reviveDialog(scene) {
   );
 }
 
+async function shareRunResult(score, era, mode) {
+  const skin = SkinGenerator.getEraSkin(era).name;
+  const tag = mode === 'chaos' ? 'Chaos Jar ' : '';
+  const text = `Pawfies ${tag}Run: Score ${fmt(score)} | Era ${era} (${skin})!`;
+  try {
+    if (navigator.share) {
+      await navigator.share({ title: 'Pawfies', text });
+      return;
+    }
+  } catch {
+    // Fallback to clipboard copy below
+  }
+  try {
+    await navigator.clipboard?.writeText(text);
+  } catch {
+    // Ignore clipboard unavailability on insecure origins
+  }
+  toast(t('share_copied'));
+}
+
 export function overDialog(scene) {
   const s = save();
   const r = scene.runManager;
+  const mode = r.getMode?.() || 'classic';
+  const earnedCoins = scene.lastRunEarnedCoins || 0;
+  const canDouble =
+    ads.isReady() &&
+    AdPolicy.canShowRewarded('double_over_coins', {
+      earnedCoins,
+      alreadyDoubledOverCoins: !!scene.alreadyDoubledOverCoins,
+    });
+  const bestLabel = mode === 'chaos' ? t('chaos_best') : t('best');
+  const bestScoreVal = mode === 'chaos' ? s.profile.chaosBestScore || 0 : s.profile.bestScore;
+
+  const actions = [];
+  if (canDouble) {
+    actions.push([
+      'over-2x-coins',
+      t('double_over_coins', { n: fmt(earnedCoins) }),
+      async () => {
+        if (ads.busy || scene.alreadyDoubledOverCoins) return;
+        if (await requestReward('double_over_coins', scene)) {
+          const added = scene.doubleOverCoins();
+          if (added > 0) {
+            scene.justWatchedRewarded = true;
+            toast(t('coins_earned', { n: fmt(added) }));
+            overDialog(scene);
+          }
+        }
+      },
+      'secondary',
+    ]);
+  }
+  actions.push([
+    'share-run',
+    `${svgIcon('share')}<span>${esc(t('share_score'))}</span>`,
+    () => void shareRunResult(r.getScore(), r.getCurrentEra(), mode),
+    'outline',
+  ]);
+  actions.push([
+    'retry',
+    t('play_again'),
+    () =>
+      leaveOver(scene, () =>
+        start(false, {
+          startEra: scene.startEra || 1,
+          mode: scene.runMode || 'classic',
+          chaosMutators: scene.chaosMutators || [],
+        })
+      ),
+    'primary',
+  ]);
+  actions.push(['home', t('home'), () => leaveOver(scene, home)]);
+
   dialog(
     'over',
-    'Lovely adventure!',
-    `<div class="big-score">${fmt(r.getScore())}</div><div class="statgrid"><div class="card"><div class="eyebrow">Best</div><strong>${fmt(
-      s.profile.bestScore
-    )}</strong></div><div class="card"><div class="eyebrow">Wallet</div><strong>${fmt(
-      s.profile.coins
-    )}</strong></div></div><p>Era ${r.getCurrentEra()} · ${r.getTotalMerges()} merges</p>`,
-    [
-      ['retry', 'Play again', () => leaveOver(scene, () => start(false)), 'primary'],
-      ['home', 'Home', () => leaveOver(scene, home)],
-    ],
+    t('game_over'),
+    `<div class="big-score">${fmt(r.getScore())}</div>
+    ${earnedCoins > 0 ? `<div class="coins-earned-pill">${svgIcon('coin')}<span>${esc(t('coins_earned', { n: fmt(scene.alreadyDoubledOverCoins ? earnedCoins * 2 : earnedCoins) }))}</span></div>` : ''}
+    <div class="statgrid">
+      <div class="card"><div class="eyebrow">${esc(bestLabel)}</div><strong>${fmt(bestScoreVal)}</strong></div>
+      <div class="card"><div class="eyebrow">${esc(t('coins'))}</div><strong>${fmt(save().profile.coins)}</strong></div>
+    </div>
+    <p>Era ${r.getCurrentEra()} (${esc(SkinGenerator.getEraSkin(r.getCurrentEra()).name)}) · ${r.getTotalMerges()} merges</p>`,
+    actions,
     img(9, r.getCurrentEra(), 'mascot')
   );
+  // Make Retry + Home sit side-by-side cleanly when enough actions
+  const dlg = $('modal')?.querySelector('.dialog');
+  const retryBtn = $('modal-retry');
+  const homeBtn = $('modal-home');
+  if (dlg && retryBtn && homeBtn) {
+    const row = document.createElement('div');
+    row.className = 'modal-row-2';
+    dlg.insertBefore(row, retryBtn);
+    row.append(retryBtn, homeBtn);
+  }
+}
+
+function garden() {
+  const s = save();
+  s.garden = GardenSystem.ensureGarden(s.garden);
+  const fp = s.garden.featuredPet || { era: 1, tier: 1 };
+  const fpInfo = getEraPetInfo(fp.tier, fp.era);
+  const yieldCoins = GardenSystem.getDailyHarvestCoins(s.garden, s.collection);
+  const canHarvest = GardenSystem.canCollectToday(s.garden);
+  const canAdDouble = ads.isReady() && AdPolicy.canShowRewarded('garden_double', { canCollectGarden: canHarvest });
+  const catalog = GardenSystem.getCatalog();
+  const placedItems = catalog.filter((item) => s.garden.placedItems.includes(item.id));
+  const companions = GardenSystem.getUnlockedPets(s.collection, Math.max(10, s.profile.bestEra));
+
+  page(
+    'garden',
+    header(t('garden')) +
+      `<section class="garden-stage" data-era="${fp.era}">
+        <div class="garden-badge-row">
+          <span class="garden-yield-pill">${svgIcon('leaf')}<span>${esc(t('garden_sub', { n: fmt(yieldCoins) }))}</span></span>
+        </div>
+        <div class="garden-pet-spot">
+          <img src="${pet(fp.tier, fp.era)}" alt="${esc(fpInfo.name)}" class="garden-hero-pet">
+          <span class="pet-tag">${esc(fpInfo.name)} · Era ${fp.era}</span>
+        </div>
+        <div class="garden-decor-row">
+          ${placedItems
+            .map(
+              (item) =>
+                `<span class="decor-chip" style="background:${item.tone}">${svgIcon(item.icon)}<small>${esc(t(item.nameKey))}</small></span>`
+            )
+            .join('')}
+        </div>
+      </section>
+
+      <div class="card garden-harvest-card">
+        <div class="goal-line"><b>${esc(t('garden'))}</b><span>+${fmt(yieldCoins)} ${esc(t('coins'))}</span></div>
+        ${
+          canHarvest
+            ? `<div class="modal-row-2">
+                ${button('garden-collect', `${svgIcon('coin')}<span>${esc(t('garden_collect', { n: fmt(yieldCoins) }))}</span>`, 'primary')}
+                ${canAdDouble ? button('garden-collect-2x', `${svgIcon('play')}<span>${esc(t('garden_collect_2x', { n: fmt(yieldCoins * 2) }))}</span>`, 'secondary') : ''}
+              </div>`
+            : `<button class="outline" disabled>${svgIcon('check')}<span>${esc(t('garden_collected'))}</span></button>`
+        }
+      </div>
+
+      <div class="section-head"><h3>${esc(t('garden_companions'))}</h3><span class="muted">${companions.length}</span></div>
+      <div class="companion-strip">
+        ${companions
+          .map((c) => {
+            const selected = c.era === fp.era && c.tier === fp.tier;
+            return `<button class="companion-btn ${selected ? 'selected' : ''}" data-era="${c.era}" data-tier="${c.tier}">
+              <img src="${pet(c.tier, c.era)}" alt="">
+              <span>${esc(c.name)}</span>
+            </button>`;
+          })
+          .join('')}
+      </div>
+
+      <div class="section-head"><h3>${esc(t('garden_decor'))}</h3></div>
+      <div class="garden-shop-grid">
+        ${catalog
+          .map((item) => {
+            const owned = s.garden.unlockedItems.includes(item.id);
+            const shown = s.garden.placedItems.includes(item.id);
+            const affordable = s.profile.coins >= item.cost;
+            return `<div class="card decor-card ${owned ? 'owned' : ''}">
+              <div class="decor-top">
+                <i style="background:${item.tone}">${svgIcon(item.icon)}</i>
+                <div>
+                  <b>${esc(t(item.nameKey))}</b>
+                  <small>+${item.dailyBonus}/day</small>
+                </div>
+              </div>
+              ${
+                owned
+                  ? `<button class="outline decor-action" data-toggle-decor="${item.id}">${esc(shown ? t('garden_place') : t('garden_store'))}</button>`
+                  : `<button class="${affordable ? 'primary' : 'outline'} decor-action" data-buy-decor="${item.id}" ${affordable ? '' : 'disabled'}>${svgIcon('coin')}<span>${fmt(item.cost)}</span></button>`
+              }
+            </div>`;
+          })
+          .join('')}
+      </div>`
+  );
+
+  bind('garden-collect', () => {
+    const gained = GardenSystem.collectDaily(s, false);
+    if (gained > 0) {
+      manager().save();
+      toast(t('coins_earned', { n: fmt(gained) }));
+      garden();
+    }
+  });
+  bind('garden-collect-2x', async () => {
+    if (ads.busy) return;
+    if (await requestReward('garden_double', null)) {
+      const gained = GardenSystem.collectDaily(s, true);
+      if (gained > 0) {
+        manager().save();
+        toast(t('coins_earned', { n: fmt(gained) }));
+        garden();
+      }
+    }
+  });
+  for (const el of document.querySelectorAll('.companion-btn')) {
+    el.addEventListener('click', () => {
+      const ce = Number(el.dataset.era);
+      const ct = Number(el.dataset.tier);
+      if (GardenSystem.setFeaturedPet(s.garden, s.collection, ce, ct)) {
+        manager().save();
+        garden();
+      }
+    });
+  }
+  for (const el of document.querySelectorAll('[data-buy-decor]')) {
+    el.addEventListener('click', () => {
+      if (GardenSystem.buyItem(s, el.dataset.buyDecor)) {
+        manager().save();
+        garden();
+      }
+    });
+  }
+  for (const el of document.querySelectorAll('[data-toggle-decor]')) {
+    el.addEventListener('click', () => {
+      if (GardenSystem.togglePlaceItem(s.garden, el.dataset.toggleDecor)) {
+        manager().save();
+        garden();
+      }
+    });
+  }
 }
 
 function collection(e) {
@@ -668,30 +1041,47 @@ function showPrivacyDialog(inGame) {
 
 function settings(inGame) {
   const rows = [
-    ['sound', 'Sound effects', 'Play drop and merge sounds', 'icon_sound.png'],
-    ['music', 'Background music', 'Play the original calm loop', 'icon_music.png'],
-    ['vibration', 'Vibration', 'Haptic feedback on supported devices', 'icon_haptic.png'],
-    ['reduceEffects', 'Reduce effects', 'Fewer particles and visual effects', ''],
+    ['sound', t('sound'), 'Play drop and merge sounds', 'icon_sound.png'],
+    ['music', t('music'), 'Play the original calm loop', 'icon_music.png'],
+    ['vibration', t('vibration'), 'Haptic feedback on supported devices', 'icon_haptic.png'],
+    ['reduceEffects', t('reduce_effects'), 'Fewer particles and visual effects', ''],
   ];
+  const curLang = save().settings?.language || 'en';
 
   const html = `<div class="card">${rows
     .map(
       ([key, label, desc, icon]) =>
         `<div class="setting">${
           icon ? `<img src="assets/ui/${icon}" alt="">` : `<span class="setting-icon">${svgIcon('effects')}</span>`
-        }<label for="set-${key}"><b>${label}</b><p>${desc}</p></label><input class="switch" type="checkbox" id="set-${key}" ${
+        }<label for="set-${key}"><b>${esc(label)}</b><p>${esc(desc)}</p></label><input class="switch" type="checkbox" id="set-${key}" ${
           save().settings[key] ? 'checked' : ''
         }></div>`
     )
-    .join('')}</div><p>Settings and progress are stored on this device. Interface language: English.</p>${
-    ads.hasPrivacyOptions ? button('ad-privacy', 'Ad privacy options') : ''
-  }${button('privacy-open', `${svgIcon('shield')}<span>Game privacy notice</span>`, 'outline')}`;
+    .join('')}
+    <div class="setting">
+      <span class="setting-icon">${svgIcon('compass')}</span>
+      <label for="lang-select"><b>${esc(t('language'))}</b><p>${esc(t('lang_' + curLang))}</p></label>
+      <select id="lang-select" class="lang-select" aria-label="${esc(t('language'))}">
+        ${I18nService.SUPPORTED_LANGUAGES.map(({ code, label }) => `<option value="${code}" ${curLang === code ? 'selected' : ''}>${esc(label)}</option>`).join('')}
+      </select>
+    </div>
+  </div><p>Settings and progress are stored on this device.</p>${
+    ads.hasPrivacyOptions ? button('ad-privacy', t('privacy_options')) : ''
+  }${button('privacy-open', `${svgIcon('shield')}<span>${esc(t('privacy_policy'))}</span>`, 'outline')}`;
 
   if (inGame) {
-    dialog('settings', 'Settings', html, [['back', 'Back to pause', () => pauseDialog(active), 'primary']]);
+    dialog('settings', t('settings'), html, [['back', t('back'), () => pauseDialog(active), 'primary']]);
   } else {
-    page('settings', header('Settings') + html);
+    page('settings', header(t('settings')) + html);
   }
+
+  $('lang-select')?.addEventListener('change', (ev) => {
+    const nextLang = ev.target.value;
+    manager().updateSettings({ language: nextLang });
+    manager().save();
+    i18n.setLanguage(nextLang);
+    settings(inGame);
+  });
 
   bind('privacy-open', () => showPrivacyDialog(inGame));
   bind('ad-privacy', async () => {

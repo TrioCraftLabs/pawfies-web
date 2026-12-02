@@ -69,6 +69,12 @@ export class GameScene extends Phaser.Scene {
     // Save & Persistence
     saveManager = SaveManager.getInstance();
     shouldResume = false;
+    startEra = 1;
+    runMode = 'classic';
+    chaosMutators = [];
+    lastRunEarnedCoins = 0;
+    lastRunResults = null;
+    alreadyDoubledOverCoins = false;
     autoPlayBgm = true;
     tutorialHandContainer;
     constructor() {
@@ -76,9 +82,12 @@ export class GameScene extends Phaser.Scene {
     }
     init(data) {
         this.shouldResume = data?.resume ?? false;
+        this.startEra = Math.max(1, Math.floor(Number(data?.startEra) || 1));
+        this.runMode = data?.mode === 'chaos' ? 'chaos' : 'classic';
+        this.chaosMutators = Array.isArray(data?.chaosMutators) ? [...data.chaosMutators] : [];
     }
     create() {
-        this.runManager = new RunManager();
+        this.runManager = new RunManager(this.startEra, { mode: this.runMode, chaosMutators: this.chaosMutators });
         this.mergeSystem = new MergeSystem();
         this.eraTextureService = new EraTextureService(this.textures);
         const save = SaveManager.getInstance().getSave();
@@ -96,12 +105,16 @@ export class GameScene extends Phaser.Scene {
         this.isReviveDialogShown = false;
         this.hasRevivedThisRun = false;
         this.justWatchedRewarded = false;
+        this.lastRunEarnedCoins = 0;
+        this.lastRunResults = null;
+        this.alreadyDoubledOverCoins = false;
         this.runStartTime = Date.now();
         this.frameTimes = [];
         this.reducedEffects = false;
         this.powerUpCostTexts = [];
         this.isPowerUpBusy = false;
-        this.eraTextureService.generateEraTextures(1);
+        const initialEra = this.runManager.getCurrentEra();
+        this.eraTextureService.generateEraTextures(initialEra);
         this.createBackground();
         this.createJarPhysicsWalls();
         this.createHud();
@@ -111,12 +124,14 @@ export class GameScene extends Phaser.Scene {
         this.createGameOverDialog();
         this.createPauseDialog();
         this.createReviveDialog();
+        this.updateBackgroundTheme(initialEra);
+        this.eraText.setText(`Era ${initialEra}: ${this.runManager.getCurrentSkin().name}`);
         this.updateCurrentPetVisual();
         this.updateNextPetVisual();
         this.updateMutatorsDisplay();
-        this.refreshEvolutionStrip(1);
+        this.refreshEvolutionStrip(initialEra);
         this.refreshPowerUpCosts();
-        this.matter.world.setGravity(0, MutatorSystem.getGravityY(1));
+        this.matter.world.setGravity(0, MutatorSystem.getGravityY(initialEra, this.runManager.getRunOptions()));
         // Best score & total wallet coins from save
         this.bestText.setText(`BEST: ${this.saveManager.getSave().profile.bestScore}`);
         this.coinsText.setText(`COINS: ${this.getTotalWalletCoins()}`);
@@ -179,14 +194,22 @@ export class GameScene extends Phaser.Scene {
         const snapshot = this.saveManager.getRunSnapshot();
         if (!snapshot)
             return;
+        const opts = {
+            mode: snapshot.mode === 'chaos' ? 'chaos' : 'classic',
+            chaosMutators: Array.isArray(snapshot.chaosMutators) ? snapshot.chaosMutators : []
+        };
+        this.runMode = opts.mode;
+        this.chaosMutators = opts.chaosMutators;
+        this.startEra = Math.max(1, Math.floor(Number(snapshot.startEra) || snapshot.era || 1));
         this.eraTextureService.generateEraTextures(snapshot.era);
-        this.runManager.restoreState(snapshot.era, snapshot.score, snapshot.current, snapshot.next);
+        this.runManager.restoreState(snapshot.era, snapshot.score, snapshot.current, snapshot.next, opts);
         this.updateBackgroundTheme(snapshot.era);
         this.scoreText.setText(`SCORE: ${snapshot.score}`);
         this.bestText.setText(`BEST: ${this.saveManager.getSave().profile.bestScore}`);
         this.eraText.setText(`Era ${snapshot.era}: ${this.runManager.getCurrentSkin().name}`);
         this.updateMutatorsDisplay();
-        this.matter.world.setGravity(0, MutatorSystem.getGravityY(snapshot.era));
+        this.refreshEvolutionStrip(snapshot.era);
+        this.matter.world.setGravity(0, MutatorSystem.getGravityY(snapshot.era, this.runManager.getRunOptions()));
         this.updateCurrentPetVisual();
         this.updateNextPetVisual();
         if (Array.isArray(snapshot.pets)) {
@@ -218,6 +241,9 @@ export class GameScene extends Phaser.Scene {
         const snapshot = {
             seed: Date.now(),
             era: this.runManager.getCurrentEra(),
+            startEra: this.startEra,
+            mode: this.runManager.getMode(),
+            chaosMutators: this.runManager.getChaosMutators(),
             score: this.runManager.getScore(),
             next: nextPet.tier,
             current: currentPet.tier,
@@ -1270,7 +1296,7 @@ export class GameScene extends Phaser.Scene {
         this.refreshPowerUpCosts();
         this.updateBackgroundTheme(newEra);
         this.updateMutatorsDisplay();
-        this.matter.world.setGravity(0, MutatorSystem.getGravityY(newEra));
+        this.matter.world.setGravity(0, MutatorSystem.getGravityY(newEra, this.runManager.getRunOptions()));
         const activeMutators = this.runManager.getActiveMutators();
         if (activeMutators.length > 0) {
             const topMutator = activeMutators[activeMutators.length - 1];
@@ -1710,14 +1736,21 @@ export class GameScene extends Phaser.Scene {
             run_time_s: runTimeS,
             pets_in_jar: this.activePets.size
         });
-        const earnedCoins = EconomySystem.calculateRunCoins(score, era - 1);
+        const ascensionsEarned = Math.max(0, era - this.startEra);
+        let earnedCoins = EconomySystem.calculateRunCoins(score, ascensionsEarned);
+        if (this.runManager.getMode() === 'chaos' && earnedCoins > 0) {
+            earnedCoins += Math.max(1, Math.ceil(earnedCoins * 0.25));
+        }
+        this.lastRunEarnedCoins = earnedCoins;
+        this.alreadyDoubledOverCoins = false;
         this.saveManager.addCoins(earnedCoins);
         if (earnedCoins > 0) {
             this.time.delayedCall(450, () => {
                 this.audioService.playCoin();
             });
         }
-        const results = this.saveManager.recordRunResults(score, era, mergesCount);
+        const results = this.saveManager.recordRunResults(score, era, mergesCount, this.runManager.getMode());
+        this.lastRunResults = results;
         this.saveManager.clearRunSnapshot();
         // AdPolicy: Record game over and check interstitial
         AdPolicy.recordGameOver(this.saveManager.getSave().ads);
@@ -1740,7 +1773,9 @@ export class GameScene extends Phaser.Scene {
         }
         this.activePets.clear();
         this.mergeSystem.clear();
-        this.runManager.reset();
+        const opts = { mode: this.runMode, chaosMutators: this.chaosMutators };
+        this.runManager.reset(this.startEra, opts);
+        const era = this.runManager.getCurrentEra();
         this.saveManager.clearRunSnapshot();
         this.saveManager.save();
         this.gameOverContainer.setVisible(false);
@@ -1748,19 +1783,34 @@ export class GameScene extends Phaser.Scene {
         this.isReviveDialogShown = false;
         this.hasRevivedThisRun = false;
         this.justWatchedRewarded = false;
+        this.lastRunEarnedCoins = 0;
+        this.lastRunResults = null;
+        this.alreadyDoubledOverCoins = false;
         this.runStartTime = Date.now();
         this.reviveContainer.setVisible(false);
         this.drawDangerLine(false);
-        this.updateBackgroundTheme(1);
+        this.eraTextureService.generateEraTextures(era);
+        this.updateBackgroundTheme(era);
         this.scoreText.setText('SCORE: 0');
         this.bestText.setText(`BEST: ${this.runManager.getBestScore()}`);
         this.coinsText.setText(`COINS: ${this.getTotalWalletCoins()}`);
-        this.eraText.setText('Era 1: Forest');
+        this.eraText.setText(`Era ${era}: ${this.runManager.getCurrentSkin().name}`);
+        this.refreshEvolutionStrip(era);
         this.refreshPowerUpCosts();
         this.updateCurrentPetVisual();
         this.updateNextPetVisual();
         this.updateMutatorsDisplay();
-        this.matter.world.setGravity(0, MutatorSystem.getGravityY(1));
+        this.matter.world.setGravity(0, MutatorSystem.getGravityY(era, opts));
+    }
+    doubleOverCoins() {
+        if (this.alreadyDoubledOverCoins || this.lastRunEarnedCoins <= 0) {
+            return 0;
+        }
+        this.alreadyDoubledOverCoins = true;
+        this.saveManager.addCoins(this.lastRunEarnedCoins);
+        this.saveManager.save();
+        this.audioService?.playCoin?.();
+        return this.lastRunEarnedCoins;
     }
     update(time, delta) {
         if (this.runManager.getState() === 'PAUSED')
@@ -1810,7 +1860,7 @@ export class GameScene extends Phaser.Scene {
             });
         }
         // Apply M6 Breeze horizontal wind pulse
-        const breezeForce = MutatorSystem.getBreezeWind(era, time);
+        const breezeForce = MutatorSystem.getBreezeWind(era, time, this.runManager.getRunOptions());
         if (breezeForce !== 0) {
             for (const pet of this.activePets.values()) {
                 if (!pet.data.dead) {

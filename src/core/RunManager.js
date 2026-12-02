@@ -15,11 +15,20 @@ export class RunManager {
     coins = 0;
     dropCooldownTimerMs = 0;
     totalMerges = 0;
-    constructor() {
+    startingEra = 1;
+    mode = 'classic';
+    chaosMutators = [];
+    constructor(startingEra = 1, options = {}) {
+        const safeEra = Math.max(1, Math.floor(Number(startingEra) || 1));
+        this.startingEra = safeEra;
+        this.mode = options?.mode === 'chaos' ? 'chaos' : 'classic';
+        this.chaosMutators = Array.isArray(options?.chaosMutators) ? [...options.chaosMutators] : [];
+        const opts = this.getRunOptions();
         this.scoreSystem = new ScoreSystem(GameConfig.gameplay.comboWindowMs, GameConfig.gameplay.maxCombo);
-        this.spawnSystem = new SpawnSystem();
-        this.dangerSystem = new DangerSystem(GameConfig.jar.dangerLineY, GameConfig.gameplay.dangerSettledAgeMs, GameConfig.gameplay.dangerSettledSpeed, GameConfig.gameplay.dangerTimerLimitMs);
-        this.eraSystem = new EraSystem(1);
+        this.spawnSystem = new SpawnSystem(undefined, safeEra, opts);
+        const dangerLimitMs = MutatorSystem.getDangerLimitMs(safeEra, opts);
+        this.dangerSystem = new DangerSystem(GameConfig.jar.dangerLineY, GameConfig.gameplay.dangerSettledAgeMs, GameConfig.gameplay.dangerSettledSpeed, dangerLimitMs);
+        this.eraSystem = new EraSystem(safeEra);
     }
     getState() {
         return this.state;
@@ -114,11 +123,12 @@ export class RunManager {
     }
     triggerAscension() {
         const result = this.eraSystem.triggerAscension();
-        this.spawnSystem.setEra(result.newEra);
+        const opts = this.getRunOptions();
+        this.spawnSystem.setEra(result.newEra, opts);
         this.scoreSystem.addDirectPoints(result.scoreBonus);
         this.coins += result.coinsBonus;
         // Update danger system with Mutator M5 adjusted danger limit
-        const dangerLimitMs = MutatorSystem.getDangerLimitMs(result.newEra);
+        const dangerLimitMs = MutatorSystem.getDangerLimitMs(result.newEra, opts);
         this.dangerSystem = new DangerSystem(GameConfig.jar.dangerLineY, GameConfig.gameplay.dangerSettledAgeMs, GameConfig.gameplay.dangerSettledSpeed, dangerLimitMs);
         if (this.scoreSystem.getScore() > this.bestScore) {
             this.bestScore = this.scoreSystem.getScore();
@@ -126,7 +136,7 @@ export class RunManager {
         return result;
     }
     getActiveMutators() {
-        return MutatorSystem.getActiveMutators(this.eraSystem.getCurrentEra());
+        return MutatorSystem.getActiveMutators(this.eraSystem.getCurrentEra(), this.getRunOptions());
     }
     addCleanseScore(points) {
         this.scoreSystem.addDirectPoints(points);
@@ -173,25 +183,49 @@ export class RunManager {
         this.spawnSystem.setCurrentPet(upgraded);
         return upgraded;
     }
-    restoreState(era, score, currentTier, nextTier) {
+    getMode() {
+        return this.mode || 'classic';
+    }
+    getChaosMutators() {
+        return Array.isArray(this.chaosMutators) ? [...this.chaosMutators] : [];
+    }
+    getRunOptions() {
+        return {
+            mode: this.getMode(),
+            chaosMutators: this.getChaosMutators()
+        };
+    }
+    restoreState(era, score, currentTier, nextTier, options = {}) {
+        const opts = {
+            mode: options?.mode === 'chaos' ? 'chaos' : 'classic',
+            chaosMutators: Array.isArray(options?.chaosMutators) ? [...options.chaosMutators] : []
+        };
+        this.mode = opts.mode;
+        this.chaosMutators = opts.chaosMutators;
         this.eraSystem = new EraSystem(era);
-        this.spawnSystem.setEra(era);
+        this.spawnSystem.setEra(era, opts);
         this.spawnSystem.setCurrentPet({ tier: currentTier, isShiny: false, mutation: null });
         this.spawnSystem.setNextPet({ tier: nextTier, isShiny: false, mutation: null });
         this.scoreSystem = new ScoreSystem(GameConfig.gameplay.comboWindowMs, GameConfig.gameplay.maxCombo);
         this.scoreSystem.addDirectPoints(score);
-        const dangerLimitMs = MutatorSystem.getDangerLimitMs(era);
+        const dangerLimitMs = MutatorSystem.getDangerLimitMs(era, opts);
         this.dangerSystem = new DangerSystem(GameConfig.jar.dangerLineY, GameConfig.gameplay.dangerSettledAgeMs, GameConfig.gameplay.dangerSettledSpeed, dangerLimitMs);
         this.state = 'READY';
     }
-    reset() {
+    reset(startingEra = 1, options = {}) {
+        const safeEra = Math.max(1, Math.floor(Number(startingEra) || 1));
+        this.mode = options?.mode === 'chaos' ? 'chaos' : 'classic';
+        this.chaosMutators = Array.isArray(options?.chaosMutators) ? [...options.chaosMutators] : [];
+        this.startingEra = safeEra;
         this.state = 'READY';
         this.previousState = 'READY';
         this.scoreSystem.reset();
-        this.dangerSystem.reset();
-        this.eraSystem.reset();
+        const opts = this.getRunOptions();
+        const dangerLimitMs = MutatorSystem.getDangerLimitMs(safeEra, opts);
+        this.dangerSystem = new DangerSystem(GameConfig.jar.dangerLineY, GameConfig.gameplay.dangerSettledAgeMs, GameConfig.gameplay.dangerSettledSpeed, dangerLimitMs);
+        this.eraSystem.reset(safeEra);
         this.coins = 0;
         this.dropCooldownTimerMs = 0;
-        this.spawnSystem = new SpawnSystem();
+        this.spawnSystem = new SpawnSystem(undefined, safeEra, opts);
     }
 }

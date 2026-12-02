@@ -21,7 +21,7 @@ test('Android adaptive icon includes monochrome layer and Splash window backgrou
 test('index.html defines inline SVG sprite and preserves pinch/zoom accessibility', () => {
   const html = read('index.html');
   assert.doesNotMatch(html, /user-scalable=no/i);
-  for (const id of ['pw-play', 'pw-coin', 'pw-paw', 'pw-gift', 'pw-target', 'pw-gear', 'pw-back', 'pw-pause', 'pw-check', 'pw-shake', 'pw-pop', 'pw-upgrade', 'pw-shield']) {
+  for (const id of ['pw-play', 'pw-coin', 'pw-paw', 'pw-gift', 'pw-target', 'pw-gear', 'pw-back', 'pw-pause', 'pw-check', 'pw-shake', 'pw-pop', 'pw-upgrade', 'pw-shield', 'pw-leaf', 'pw-bolt', 'pw-compass', 'pw-share', 'pw-plus']) {
     assert.ok(html.includes(`id="${id}"`), `Missing SVG symbol ${id}`);
   }
 });

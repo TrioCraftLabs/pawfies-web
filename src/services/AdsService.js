@@ -9,7 +9,7 @@ export class AdsService {
   get busy(){return webAds.busy;}
   get lastReward(){return webAds.lastReward;}
   async showRewarded(placement, options={}){
-    const rewards={revive:'a revive (clear the five highest pets)',double_daily:'double the daily coins',streak_saver:'a restored daily streak',powerup_shake:'one Shake Jar booster',powerup_pop:'one Pop Small booster',powerup_upgrade:'one Upgrade booster'};
+    const rewards={revive:'a revive (clear the five highest pets)',double_daily:'double the daily coins',streak_saver:'a restored daily streak',powerup_shake:'one Shake Jar booster',powerup_pop:'one Pop Small booster',powerup_upgrade:'one Upgrade booster',double_over_coins:'double your run coins',era_jump:'a free Era Jump start',garden_double:'double the daily Cozy Garden coins'};
     if(!rewards[placement])return false;
     return webAds.request('reward',placement,{reward:rewards[placement],...options});
   }
