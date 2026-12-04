@@ -805,6 +805,7 @@ body.playing {
 .web-ad-dialog h2 {
     font-size: clamp(1.1rem, 3vh, 1.3rem);
     margin: 0 0 clamp(8px, 1.5vh, 12px);
+    color: #fff;
 }
 .web-ad-dialog p {
     font-size: clamp(0.9rem, 2vh, 1rem);
@@ -949,6 +950,11 @@ body.playing {
 .lobby-stage[data-era="5"] { background: linear-gradient(165deg, #ffeaf2, #ffe1cc 58%, #f8d6ec); }
 .lobby-stage[data-era="6"] { background: linear-gradient(165deg, #e2fbf9, #dcd2fc 58%, #c6eafb); }
 .lobby-stage[data-era="7"] { background: linear-gradient(165deg, #ffece5, #ffc8b5 58%, #f7b39c); }
+.lobby-stage[data-era="8"] { background: linear-gradient(165deg, #e8f8ff, #c5e8fa 58%, #a6d6f2); }
+.lobby-stage[data-era="9"] { background: linear-gradient(165deg, #fff5dc, #f6d59e 58%, #ebb670); }
+.lobby-stage[data-era="10"] { background: linear-gradient(165deg, #f3f1ff, #dfe6fa 58%, #c9d8f5); }
+.lobby-stage[data-era="11"] { background: linear-gradient(165deg, #efe8ff, #cfbefe 58%, #b39cf6); }
+.lobby-stage[data-era="12"] { background: linear-gradient(165deg, #f8ecff, #e7c9ff 58%, #d2a4f9); }
 .lobby[data-mode="chaos"] .lobby-stage {
     border-color: #d6baf0;
     background: linear-gradient(165deg, #f7ebff 0%, #e7d1fb 56%, #d9bdf4 100%);
@@ -1391,6 +1397,65 @@ body.playing {
     color: var(--ink);
     font-weight: 750;
     font-size: clamp(12px, 3vw, 13.5px);
+}
+
+@media (orientation: landscape) and (max-height: 520px) {
+    #app {
+        width: min(100vw, 760px);
+    }
+    #page:has(.lobby) {
+        padding: 8px 14px;
+        gap: 6px;
+        height: 100dvh;
+        min-height: 0;
+        overflow: hidden;
+    }
+    .lobby {
+        display: grid;
+        grid-template-columns: 1.15fr 0.85fr;
+        grid-template-rows: auto 1fr;
+        gap: 6px 12px;
+        min-height: 0;
+        flex: 1;
+    }
+    .lobby-top { grid-column: 1 / -1; }
+    .lobby-stage { padding: 8px 10px; min-height: 0; }
+    .lobby-brand h1 { font-size: 20px; }
+    .lobby-brand img { width: 28px; height: 28px; }
+    .lobby-rail { gap: 6px; }
+    .lobby-rail-btn { min-height: 48px; padding: 4px; }
+    .hero-pet-center { width: 62px; height: 62px; }
+    .pet-halo { display: none; }
+    .lobby-dock { justify-content: center; gap: 6px; }
+    .play-3d { min-height: 44px; padding: 8px 12px; }
+    .play-sub-btn { min-height: 40px; }
+
+    #app.in-game {
+        width: min(100vw, 780px);
+        height: 100dvh;
+        max-height: 100dvh;
+        border-radius: 0;
+    }
+    #game-container {
+        left: 0;
+        right: auto;
+        width: 47%;
+        height: 100%;
+    }
+    .game-top-stack {
+        left: 48%;
+        right: 10px;
+        top: 8px;
+    }
+    .game-bottom {
+        left: 48%;
+        right: 10px;
+        bottom: 8px;
+        gap: 4px;
+        padding: 6px 8px;
+    }
+    .chain img { height: 18px; }
+    .boost { min-height: 44px; padding: 4px 3px; font-size: 11px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

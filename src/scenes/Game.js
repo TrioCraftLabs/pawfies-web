@@ -131,6 +131,7 @@ export class GameScene extends Phaser.Scene {
         this.updateMutatorsDisplay();
         this.refreshEvolutionStrip(initialEra);
         this.refreshPowerUpCosts();
+        this.syncTiltedJar(initialEra);
         this.matter.world.setGravity(0, MutatorSystem.getGravityY(initialEra, this.runManager.getRunOptions()));
         // Best score & total wallet coins from save
         this.bestText.setText(`BEST: ${this.saveManager.getSave().profile.bestScore}`);
@@ -196,10 +197,13 @@ export class GameScene extends Phaser.Scene {
             return;
         const opts = {
             mode: snapshot.mode === 'chaos' ? 'chaos' : 'classic',
-            chaosMutators: Array.isArray(snapshot.chaosMutators) ? snapshot.chaosMutators : []
+            chaosMutators: Array.isArray(snapshot.chaosMutators) ? snapshot.chaosMutators : [],
+            coins: Number(snapshot.coins) || 0,
+            totalMerges: Number(snapshot.totalMerges) || 0
         };
         this.runMode = opts.mode;
         this.chaosMutators = opts.chaosMutators;
+        this.hasRevivedThisRun = Boolean(snapshot.revived);
         this.startEra = Math.max(1, Math.floor(Number(snapshot.startEra) || snapshot.era || 1));
         this.eraTextureService.generateEraTextures(snapshot.era);
         this.runManager.restoreState(snapshot.era, snapshot.score, snapshot.current, snapshot.next, opts);
@@ -209,6 +213,7 @@ export class GameScene extends Phaser.Scene {
         this.eraText.setText(`Era ${snapshot.era}: ${this.runManager.getCurrentSkin().name}`);
         this.updateMutatorsDisplay();
         this.refreshEvolutionStrip(snapshot.era);
+        this.syncTiltedJar(snapshot.era);
         this.matter.world.setGravity(0, MutatorSystem.getGravityY(snapshot.era, this.runManager.getRunOptions()));
         this.updateCurrentPetVisual();
         this.updateNextPetVisual();
@@ -245,11 +250,21 @@ export class GameScene extends Phaser.Scene {
             mode: this.runManager.getMode(),
             chaosMutators: this.runManager.getChaosMutators(),
             score: this.runManager.getScore(),
-            next: nextPet.tier,
-            current: currentPet.tier,
+            coins: this.runManager.getCoins(),
+            totalMerges: this.runManager.getTotalMerges(),
+            next: {
+                tier: nextPet.tier,
+                isShiny: Boolean(nextPet.isShiny),
+                mutation: nextPet.mutation || null
+            },
+            current: {
+                tier: currentPet.tier,
+                isShiny: Boolean(currentPet.isShiny),
+                mutation: currentPet.mutation || null
+            },
             pets: petsList,
             mutators: activeMutators,
-            revived: false,
+            revived: Boolean(this.hasRevivedThisRun),
             timestamp: Date.now()
         };
         this.saveManager.setRunSnapshot(snapshot);
@@ -347,11 +362,38 @@ export class GameScene extends Phaser.Scene {
             label: 'jar_wall_left'
         });
         const rightX = jar.rightWallX + thickness / 2;
-        this.matter.add.rectangle(rightX, wallY, thickness, wallHeight, {
+        this.rightWallBaseX = rightX;
+        this.rightWallBody = this.matter.add.rectangle(rightX, wallY, thickness, wallHeight, {
             isStatic: true,
             friction: 0.1,
             label: 'jar_wall_right'
         });
+        this.tiltOverlayGfx = this.add.graphics().setDepth(3);
+    }
+    getEffectiveRightWallX() {
+        const jar = GameConfig.jar;
+        if (!this.runManager) return jar.rightWallX;
+        const active = MutatorSystem.getActiveMutatorIds(this.runManager.getCurrentEra(), this.runManager.getRunOptions());
+        return active.includes('M9') ? jar.rightWallX - 16 : jar.rightWallX;
+    }
+    syncTiltedJar(era) {
+        if (!this.rightWallBody || !this.runManager) return;
+        const jar = GameConfig.jar;
+        const thickness = jar.wallThickness;
+        const active = MutatorSystem.getActiveMutatorIds(era, this.runManager.getRunOptions());
+        const tilted = active.includes('M9');
+        const inset = tilted ? 16 : 0;
+        const targetX = jar.rightWallX - inset + thickness / 2;
+        this.matter.body.setPosition(this.rightWallBody, { x: targetX, y: this.rightWallBody.position.y });
+        if (this.tiltOverlayGfx) {
+            this.tiltOverlayGfx.clear();
+            if (tilted) {
+                this.tiltOverlayGfx.fillStyle(0xF59F00, 0.22);
+                this.tiltOverlayGfx.fillRect(jar.rightWallX - inset, 260, inset, jar.floorY - 260);
+                this.tiltOverlayGfx.lineStyle(2, 0xF59F00, 0.7);
+                this.tiltOverlayGfx.lineBetween(jar.rightWallX - inset, 260, jar.rightWallX - inset, jar.floorY);
+            }
+        }
     }
     createHud() {
         const { width } = GameConfig.canvas;
@@ -760,6 +802,9 @@ export class GameScene extends Phaser.Scene {
         this.activePets.delete(target.data.id);
         this.matter.world.remove(target.body);
         target.sprite.destroy();
+        if (target.badgeText) {
+            target.badgeText.destroy();
+        }
         this.audioService.playMerge(3);
         this.hapticsService.medium();
         this.spawnBurstEffect(px, py, Theme.colors.secondary, 12);
@@ -834,9 +879,9 @@ export class GameScene extends Phaser.Scene {
         const era = this.runManager.getCurrentEra();
         const tierConfig = getTierConfig(currentItem.tier, era);
         const radius = tierConfig.radius;
-        // Full wall-to-wall clamp across the entire jar width (no artificial 100px dead zone)
+        // Full wall-to-wall clamp across the entire jar width (respecting M9 Tilted Jar narrowing)
         const minX = jar.leftWallX + radius + 4;
-        const maxX = jar.rightWallX - radius - 4;
+        const maxX = this.getEffectiveRightWallX() - radius - 4;
         this.aimX = Phaser.Math.Clamp(pointerX, minX, maxX);
         this.currentPetSprite.setX(this.aimX);
         this.aimGuideGraphics.clear();
@@ -882,7 +927,21 @@ export class GameScene extends Phaser.Scene {
         const jarTiers = Array.from(this.activePets.values()).map((p) => p.data.tier);
         const item = this.runManager.startDrop(jarTiers);
         this.audioService.playDrop();
-        this.spawnPhysicsPet(item.tier, this.aimX, GameConfig.jar.spawnY, 0, 1.5, item.isShiny, item.mutation);
+        const spawned = this.spawnPhysicsPet(item.tier, this.aimX, GameConfig.jar.spawnY, 0, 1.5, item.isShiny, item.mutation);
+        // M8 Frozen drop: freeze newly dropped pet briefly before releasing gravity
+        const eraNow = this.runManager.getCurrentEra();
+        const activeMutIds = MutatorSystem.getActiveMutatorIds(eraNow, this.runManager.getRunOptions());
+        if (activeMutIds.includes('M8') && spawned?.body && spawned?.sprite) {
+            this.matter.body.setStatic(spawned.body, true);
+            spawned.sprite.setTint(0x93C5FD);
+            this.time.delayedCall(600, () => {
+                if (!spawned.data.dead && this.activePets.has(spawned.data.id)) {
+                    this.matter.body.setStatic(spawned.body, false);
+                    this.matter.body.setVelocity(spawned.body, { x: 0, y: 1.5 });
+                    spawned.sprite.clearTint();
+                }
+            });
+        }
         const dropBaseX = this.currentPetSprite.scaleX;
         const dropBaseY = this.currentPetSprite.scaleY;
         this.tweens.add({
@@ -1296,6 +1355,7 @@ export class GameScene extends Phaser.Scene {
         this.refreshPowerUpCosts();
         this.updateBackgroundTheme(newEra);
         this.updateMutatorsDisplay();
+        this.syncTiltedJar(newEra);
         this.matter.world.setGravity(0, MutatorSystem.getGravityY(newEra, this.runManager.getRunOptions()));
         const activeMutators = this.runManager.getActiveMutators();
         if (activeMutators.length > 0) {
@@ -1770,12 +1830,16 @@ export class GameScene extends Phaser.Scene {
         for (const [, pet] of this.activePets.entries()) {
             this.matter.world.remove(pet.body);
             pet.sprite.destroy();
+            if (pet.badgeText) {
+                pet.badgeText.destroy();
+            }
         }
         this.activePets.clear();
         this.mergeSystem.clear();
         const opts = { mode: this.runMode, chaosMutators: this.chaosMutators };
         this.runManager.reset(this.startEra, opts);
         const era = this.runManager.getCurrentEra();
+        this.syncTiltedJar(era);
         this.saveManager.clearRunSnapshot();
         this.saveManager.save();
         this.gameOverContainer.setVisible(false);

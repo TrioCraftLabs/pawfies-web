@@ -15,7 +15,10 @@ export class WebGame extends GameScene {
   create() {
     super.create();
     this.reducedEffects = SaveManager.getInstance().getSave().settings.reduceEffects;
-    this.runManager.setBestScore(SaveManager.getInstance().getSave().profile.bestScore);
+    const prof = SaveManager.getInstance().getSave().profile;
+    const isChaos = (this.runManager.getMode?.() ?? this.runMode) === 'chaos';
+    const modeBest = isChaos ? prof.chaosBestScore || 0 : prof.bestScore;
+    this.runManager.bestScore = Math.max(this.runManager.getScore(), modeBest);
     this.audioService.stopBgm();
     attachScene(this);
     this.events.once('shutdown', () => {

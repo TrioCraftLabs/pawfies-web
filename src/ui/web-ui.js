@@ -95,7 +95,10 @@ export function initUI(engine) {
   window.addEventListener('resize', () => {
     if (active) {
       const b = $('game-container').getBoundingClientRect();
-      if (b.width && b.height) game.scale.setParentSize(b.width, b.height);
+      if (b.width && b.height) {
+        game.scale.setParentSize(b.width, b.height);
+        game.scale.refresh();
+      }
     }
   });
 
@@ -195,8 +198,8 @@ function page(name, html) {
 
 function confirmNewRun(onConfirm) {
   if (save().currentRun) {
-    dialog('confirm', 'Start over?', 'Your saved run will be replaced.', [
-      ['cancel', 'Keep my run', closeModal],
+    dialog('confirm', t('start_over_title'), t('start_over_desc'), [
+      ['cancel', t('keep_my_run'), closeModal],
       ['yes', t('start_new_run'), onConfirm, 'primary'],
     ]);
   } else {
@@ -278,7 +281,7 @@ export function home() {
   const ctaHtml = s.currentRun
     ? `<div class="lobby-cta-row">
         ${button('continue', `${svgIcon('play')}<span>${esc(t('resume_run'))}</span>`, 'play-3d')}
-        ${button('play-main', `${svgIcon('plus')}<span>${esc(t('start_new_run'))}</span>`, 'outline play-sub-btn')}
+        ${button('play-main', lobbyMode === 'classic' ? `${svgIcon('plus')}<span>${esc(t('start_new_run'))}</span>` : playCtaLabel, lobbyMode === 'chaos' ? 'play-3d play-3d-chaos' : 'outline play-sub-btn')}
       </div>${secondaryJumpHtml}`
     : `<div class="lobby-cta-stack">
         ${button('play-main', playCtaLabel, `play-3d ${lobbyMode === 'chaos' ? 'play-3d-chaos' : ''}`)}
@@ -322,7 +325,7 @@ export function home() {
           <button class="lobby-pet-hero" id="lobby-mascot" aria-label="${esc(t('garden'))}">
             <div class="pet-halo"></div>
             <img src="${pet(showcaseTier, showcaseEra)}" alt="${esc(showcaseInfo.name)}" class="hero-pet-center">
-            <span class="pet-tag">${esc(showcaseInfo.name)} · Era ${showcaseEra}</span>
+            <span class="pet-tag">${esc(showcaseInfo.name)} · ${esc(t('era_short', { n: showcaseEra }))}</span>
           </button>
 
           <div class="lobby-rail lobby-rail-right">
@@ -447,27 +450,27 @@ export function attachScene(scene) {
   $('game-ui').innerHTML = `
     <div class="game-top-stack">
       <header class="game-top">
-        <div><div class="eyebrow">Score</div><div class="score" id="hud-score">0</div><div class="smalltext" id="hud-best">Best 0</div></div>
-        <div><div class="eyebrow" id="hud-era">Era 1</div><div class="era-chip" id="hud-name">Forest</div><div class="smalltext" id="hud-coins">${svgIcon('coin')} <span>0</span></div></div>
-        <div class="next"><div class="eyebrow">Next</div><img id="hud-next" alt="Next pet"><div id="hud-next-name" class="smalltext"></div></div>
-        <button class="pause" id="pause" aria-label="Pause game">${svgIcon('pause')}</button>
+        <div><div class="eyebrow">${esc(t('score'))}</div><div class="score" id="hud-score">0</div><div class="smalltext" id="hud-best">${esc(t('best'))} 0</div></div>
+        <div><div class="eyebrow" id="hud-era">${esc(t('era_short', { n: 1 }))}</div><div class="era-chip" id="hud-name">Forest</div><div class="smalltext" id="hud-coins">${svgIcon('coin')} <span>0</span></div></div>
+        <div class="next"><div class="eyebrow">${esc(t('next'))}</div><img id="hud-next" alt="Next pet"><div id="hud-next-name" class="smalltext"></div></div>
+        <button class="pause" id="pause" aria-label="${esc(t('pause'))}">${svgIcon('pause')}</button>
       </header>
-      <div class="game-status" id="hud-status">Slide to aim · release to drop</div>
+      <div class="game-status" id="hud-status">${esc(t('hud_slide_drop'))}</div>
     </div>
     <footer class="game-bottom">
-      <div class="section-head"><span class="eyebrow" style="font-size:2.1cqw">Evolution path</span><span id="hud-mutation" class="smalltext"></span></div>
+      <div class="section-head"><span class="eyebrow" style="font-size:2.1cqw">${esc(t('evolution_path'))}</span><span id="hud-mutation" class="smalltext"></span></div>
       <div id="chain" class="chain"></div>
       <div class="boosters">${[
-        ['shake', 'shake', 'Shake jar', 100],
-        ['pop', 'pop', 'Pop small', 150],
-        ['upgrade', 'upgrade', 'Upgrade', 200],
+        ['shake', 'shake', t('boost_shake'), 100],
+        ['pop', 'pop', t('boost_pop'), 150],
+        ['upgrade', 'upgrade', t('boost_upgrade'), 200],
       ]
         .map(
           ([id, icon, name, cost]) =>
-            `<button id="boost-${id}" class="boost"><span class="boost-ic">${svgIcon(icon)}</span><span>${name}</span><small id="cost-${id}">${cost} coins</small></button>`
+            `<button id="boost-${id}" class="boost"><span class="boost-ic">${svgIcon(icon)}</span><span>${esc(name)}</span><small id="cost-${id}">${esc(t('cost_coins', { n: cost }))}</small></button>`
         )
         .join('')}</div>
-      <div class="hint">Slide to aim · Merge below the danger line</div>
+      <div class="hint">${esc(t('hud_slide_hint'))}</div>
     </footer>`;
 
   bind('pause', () => {
@@ -500,16 +503,20 @@ export function refreshHUD(scene) {
   const s = save();
   const state = r.getState();
   const score = r.getScore();
-  const best = Math.max(r.getBestScore(), s.profile.bestScore);
+  const isChaos = (r.getMode?.() || 'classic') === 'chaos';
+  const modeBest = isChaos ? s.profile.chaosBestScore || 0 : s.profile.bestScore;
+  const best = isChaos ? Math.max(score, modeBest) : Math.max(r.getBestScore(), modeBest);
+  const activeMutators = r.getActiveMutators?.() || [];
+  const mutStr = activeMutators.map((m) => m.name).join(', ');
   const coins = scene.getTotalWalletCoins();
   const adsReady = ads.isReady();
-  const key = [e, n.tier, n.isShiny, n.mutation, state, score, best, coins, s.profile.coins, adsReady].join('|');
+  const key = [e, n.tier, n.isShiny, n.mutation, state, score, best, isChaos, mutStr, coins, s.profile.coins, adsReady, i18n.getLanguage?.()].join('|');
   if (key === lastHud) return;
   lastHud = key;
 
   $('hud-score').textContent = fmt(score);
-  $('hud-best').textContent = 'Best ' + fmt(best);
-  $('hud-era').textContent = 'Era ' + e;
+  $('hud-best').textContent = `${isChaos ? t('chaos_best') : t('best')} ${fmt(best)}`;
+  $('hud-era').textContent = t('era_short', { n: e });
   $('hud-name').textContent = r.getCurrentSkin().name;
   const coinSpan = $('hud-coins')?.querySelector('span');
   if (coinSpan) coinSpan.textContent = fmt(coins);
@@ -519,13 +526,19 @@ export function refreshHUD(scene) {
   $('hud-status').classList.toggle('ascending', state === 'ASCENDING');
   $('hud-status').textContent =
     state === 'DANGER'
-      ? 'Jar is full! Merge or use a booster'
+      ? t('hud_danger')
       : state === 'ASCENDING'
-      ? 'A new era is emerging!'
+      ? t('hud_ascending')
       : state === 'DROPPING'
-      ? 'Let your pet settle…'
-      : 'Slide to aim · release to drop';
-  $('hud-mutation').textContent = n.mutation ? `Next: ${n.mutation}` : n.isShiny ? 'Next: shiny' : '';
+      ? t('hud_settling')
+      : t('hud_slide_drop');
+  $('hud-mutation').textContent = n.mutation
+    ? `Next: ${n.mutation}`
+    : n.isShiny
+    ? `Next: ${t('shiny')}`
+    : mutStr
+    ? t('hud_mutators', { names: mutStr })
+    : '';
 
   if (e !== lastEra) {
     lastEra = e;
@@ -541,13 +554,13 @@ export function refreshHUD(scene) {
     const costEl = $('cost-' + id);
     const btnEl = $('boost-' + id);
     if (canAfford) {
-      costEl.textContent = `${cost} coins`;
+      costEl.textContent = t('cost_coins', { n: cost });
       btnEl?.classList.remove('is-locked');
     } else if (adsReady) {
-      costEl.textContent = 'Watch ad';
+      costEl.textContent = t('watch_ad');
       btnEl?.classList.remove('is-locked');
     } else {
-      costEl.textContent = `Need ${cost}`;
+      costEl.textContent = t('need_coins', { n: cost });
       btnEl?.classList.add('is-locked');
     }
   }
@@ -575,21 +588,21 @@ export function closeModal() {
 export function pauseDialog(scene) {
   dialog(
     'pause',
-    'Take a little break',
-    'Your pets are safe. Continue whenever you’re ready.',
+    t('pause_title'),
+    t('pause_body'),
     [
-      ['resume', 'Resume', () => scene.hidePause(), 'primary'],
+      ['resume', t('resume'), () => scene.hidePause(), 'primary'],
       [
         'restart',
-        'Restart',
+        t('restart'),
         () =>
-          dialog('restart', 'Restart this run?', 'The current run will be lost.', [
-            ['yes', 'Restart', () => start(false), 'primary'],
-            ['no', 'Cancel', () => pauseDialog(scene)],
+          dialog('restart', t('restart_q'), t('restart_body'), [
+            ['yes', t('restart'), () => start(false), 'primary'],
+            ['no', t('cancel'), () => pauseDialog(scene)],
           ]),
       ],
-      ['settings', 'Settings', () => settings(true)],
-      ['home', 'Save & home', home],
+      ['settings', t('settings'), () => settings(true)],
+      ['home', t('home'), home],
     ],
     img(3, 1, 'mascot')
   );
@@ -644,12 +657,12 @@ async function leaveOver(scene, next) {
 export function reviveDialog(scene) {
   dialog(
     'revive',
-    'One more chance?',
-    'Watch an optional ad to clear the five highest pets and continue. You can end the run instead.',
+    t('revive_q'),
+    t('revive_body_web'),
     [
       [
         'revive',
-        'Watch ad · Revive',
+        t('revive_watch'),
         async () => {
           if (ads.busy || scene.hasRevivedThisRun) return;
           if ((await requestReward('revive', scene)) && active === scene && scene.isReviveDialogShown) {
@@ -663,7 +676,7 @@ export function reviveDialog(scene) {
       ],
       [
         'end',
-        'End run',
+        t('end_run'),
         () => {
           if (ads.busy) return;
           scene.isReviveDialogShown = false;
@@ -758,7 +771,7 @@ export function overDialog(scene) {
       <div class="card"><div class="eyebrow">${esc(bestLabel)}</div><strong>${fmt(bestScoreVal)}</strong></div>
       <div class="card"><div class="eyebrow">${esc(t('coins'))}</div><strong>${fmt(save().profile.coins)}</strong></div>
     </div>
-    <p>Era ${r.getCurrentEra()} (${esc(SkinGenerator.getEraSkin(r.getCurrentEra()).name)}) · ${r.getTotalMerges()} merges</p>`,
+    <p>${esc(t('era_short', { n: r.getCurrentEra() }))} (${esc(SkinGenerator.getEraSkin(r.getCurrentEra()).name)}) · ${esc(t('merges_label', { n: r.getTotalMerges() }))}</p>`,
     actions,
     img(9, r.getCurrentEra(), 'mascot')
   );
@@ -912,13 +925,13 @@ function collection(e) {
 
   page(
     'collection',
-    header('Collection') +
-      `<div class="era-banner"><b>Era ${e}</b><select id="era-select" aria-label="Choose era">${Array.from(
+    header(t('collection')) +
+      `<div class="era-banner"><b>${esc(t('era_short', { n: e }))}</b><select id="era-select" aria-label="Choose era">${Array.from(
         { length: max },
         (_, i) => `<option value="${i + 1}" ${e === i + 1 ? 'selected' : ''}>${esc(SkinGenerator.getEraSkin(i + 1).name)}</option>`
       ).join('')}</select></div>
-      <div class="card goal"><div class="goal-line"><b>${status.unlockedCount} / 12 discovered</b><span class="muted">${
-        status.isComplete ? 'Complete!' : 'Keep merging'
+      <div class="card goal"><div class="goal-line"><b>${esc(t('discovered_of', { n: status.unlockedCount }))}</b><span class="muted">${
+        esc(status.isComplete ? t('complete_lbl') : t('keep_merging'))
       }</span></div><div class="bar"><span style="width:${(status.unlockedCount / 12) * 100}%"></span></div></div>
       <div class="pet-grid">${Collection.getEraPets(s.collection, e)
         .map(
@@ -926,10 +939,10 @@ function collection(e) {
             `<button class="pet-card ${p.unlocked ? '' : 'locked'} ${p.isShiny ? 'shiny' : ''}" data-tier="${p.tier}">${img(
               p.tier,
               e
-            )}<b>${p.unlocked ? esc(p.name) : 'Undiscovered'}</b><small>Tier ${p.tier}${p.isShiny ? ' · Shiny' : ''}</small></button>`
+            )}<b>${p.unlocked ? esc(p.name) : esc(t('undiscovered'))}</b><small>${esc(t('tier_n', { n: p.tier }))}${p.isShiny ? ` · ${esc(t('shiny'))}` : ''}</small></button>`
         )
         .join('')}</div>${
-        status.isComplete && !status.isRewardClaimed ? button('era-claim', `Claim ${status.rewardCoins} coins`, 'primary') : ''
+        status.isComplete && !status.isRewardClaimed ? button('era-claim', t('claim_n_coins', { n: status.rewardCoins }), 'primary') : ''
       }`
   );
 
@@ -960,26 +973,22 @@ function daily() {
 
   page(
     'daily',
-    header('Daily reward') +
-      `<div class="card"><div class="eyebrow">Your streak</div><h2>${d.streak} days</h2><p>A little treat for each day you play.</p></div>
+    header(t('daily_reward')) +
+      `<div class="card"><div class="eyebrow">${esc(t('your_streak'))}</div><h2>${esc(t('days_n', { n: d.streak }))}</h2><p>${esc(t('daily_treat'))}</p></div>
       <div class="reward-grid">${Array.from({ length: 7 }, (_, i) => {
         const day = i + 1;
         const r = Daily.getRewardForDay(day);
         return `<div class="reward ${day === d.currentDay ? 'current' : ''} ${
           day < d.currentDay || (day === d.currentDay && d.status === 'ALREADY_CLAIMED') ? 'claimed' : ''
-        }"><small>Day ${day}</small><span style="font-size:24px">${r.isChest ? svgIcon('gift') : svgIcon('coin')}</span><b>${fmt(
+        }"><small>${esc(t('day_n', { n: day }))}</small><span style="font-size:24px">${r.isChest ? svgIcon('gift') : svgIcon('coin')}</span><b>${fmt(
           r.coins
         )}</b></div>`;
       }).join('')}</div>${
         d.status === 'ALREADY_CLAIMED'
-          ? `<div class="card">${svgIcon('check')} Claimed today. Come back tomorrow.</div>`
-          : button('daily-claim', `Claim ${fmt(d.coins)} coins`, 'primary') +
-            (adsReady ? button('daily-double', 'Watch ad · Double reward', 'secondary') : '')
-      }${d.status === 'MISSED_DAY' && d.canUseStreakSaver && adsReady ? button('streak-save', 'Watch ad · Restore streak') : ''}<p>${
-        adsReady
-          ? 'Optional ad rewards require an available advertisement.'
-          : 'Optional bonus ad multipliers appear when an ad is ready.'
-      }</p>`
+          ? `<div class="card">${svgIcon('check')} ${esc(t('claimed_today_msg'))}</div>`
+          : button('daily-claim', t('claim_n_coins', { n: fmt(d.coins) }), 'primary') +
+            (adsReady ? button('daily-double', t('double_reward'), 'secondary') : '')
+      }${d.status === 'MISSED_DAY' && d.canUseStreakSaver && adsReady ? button('streak-save', t('streak_saver')) : ''}`
   );
 
   const claim = (double) => {
@@ -1013,17 +1022,17 @@ function goals() {
 
   page(
     'goals',
-    header('Daily goals') +
-      `<p>Complete your daily objectives while you play.</p>${s.goals.items
+    header(t('daily_goals')) +
+      `<p>${esc(t('daily_goals_sub'))}</p>${s.goals.items
         .map(
           (g) =>
             `<div class="card goal"><div class="goal-line"><b>${esc(g.description)}</b><span class="muted">${
-              g.completed ? `${svgIcon('check')} Done` : `${g.current}/${g.target}`
+              g.completed ? `${svgIcon('check')} ${esc(t('done_lbl'))}` : `${g.current}/${g.target}`
             }</span></div><div class="bar"><span style="width:${Math.min(100, (g.current / g.target) * 100)}%"></span></div></div>`
         )
-        .join('')}<div class="card goal"><h3>Daily chest · 1,000 coins</h3><p>Finish all three goals to unlock the chest.</p><button id="claim-chest" class="primary" ${
+        .join('')}<div class="card goal"><h3>${esc(t('daily_chest_title'))}</h3><p>${esc(t('daily_chest_desc'))}</p><button id="claim-chest" class="primary" ${
         !Goals.areAllGoalsCompleted(s.goals) || s.goals.chestClaimed ? 'disabled' : ''
-      }>${s.goals.chestClaimed ? 'Claimed' : 'Claim chest'}</button></div>`
+      }>${esc(s.goals.chestClaimed ? t('claimed') : t('claim_chest'))}</button></div>`
   );
 
   bind('claim-chest', () => {
@@ -1041,10 +1050,10 @@ function showPrivacyDialog(inGame) {
 
 function settings(inGame) {
   const rows = [
-    ['sound', t('sound'), 'Play drop and merge sounds', 'icon_sound.png'],
-    ['music', t('music'), 'Play the original calm loop', 'icon_music.png'],
-    ['vibration', t('vibration'), 'Haptic feedback on supported devices', 'icon_haptic.png'],
-    ['reduceEffects', t('reduce_effects'), 'Fewer particles and visual effects', ''],
+    ['sound', t('sound'), t('sound_desc'), 'icon_sound.png'],
+    ['music', t('music'), t('music_desc'), 'icon_music.png'],
+    ['vibration', t('vibration'), t('vibration_desc'), 'icon_haptic.png'],
+    ['reduceEffects', t('reduce_effects'), t('reduce_effects_desc'), ''],
   ];
   const curLang = save().settings?.language || 'en';
 
@@ -1065,7 +1074,7 @@ function settings(inGame) {
         ${I18nService.SUPPORTED_LANGUAGES.map(({ code, label }) => `<option value="${code}" ${curLang === code ? 'selected' : ''}>${esc(label)}</option>`).join('')}
       </select>
     </div>
-  </div><p>Settings and progress are stored on this device.</p>${
+  </div><p>${esc(t('local_save_note'))}</p>${
     ads.hasPrivacyOptions ? button('ad-privacy', t('privacy_options')) : ''
   }${button('privacy-open', `${svgIcon('shield')}<span>${esc(t('privacy_policy'))}</span>`, 'outline')}`;
 
@@ -1080,6 +1089,7 @@ function settings(inGame) {
     manager().updateSettings({ language: nextLang });
     manager().save();
     i18n.setLanguage(nextLang);
+    if (active) attachScene(active);
     settings(inGame);
   });
 

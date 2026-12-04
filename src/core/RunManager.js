@@ -195,19 +195,28 @@ export class RunManager {
             chaosMutators: this.getChaosMutators()
         };
     }
-    restoreState(era, score, currentTier, nextTier, options = {}) {
+    restoreState(era, score, currentSpec, nextSpec, options = {}) {
         const opts = {
             mode: options?.mode === 'chaos' ? 'chaos' : 'classic',
             chaosMutators: Array.isArray(options?.chaosMutators) ? [...options.chaosMutators] : []
         };
+        const toPet = (spec) =>
+            spec && typeof spec === 'object'
+                ? { tier: spec.tier || 1, isShiny: Boolean(spec.isShiny), mutation: spec.mutation || null }
+                : { tier: Number(spec) || 1, isShiny: false, mutation: null };
         this.mode = opts.mode;
         this.chaosMutators = opts.chaosMutators;
         this.eraSystem = new EraSystem(era);
         this.spawnSystem.setEra(era, opts);
-        this.spawnSystem.setCurrentPet({ tier: currentTier, isShiny: false, mutation: null });
-        this.spawnSystem.setNextPet({ tier: nextTier, isShiny: false, mutation: null });
+        this.spawnSystem.setCurrentPet(toPet(currentSpec));
+        this.spawnSystem.setNextPet(toPet(nextSpec));
+        this.coins = Math.max(0, Math.floor(Number(options?.coins) || 0));
+        this.totalMerges = Math.max(0, Math.floor(Number(options?.totalMerges) || 0));
         this.scoreSystem = new ScoreSystem(GameConfig.gameplay.comboWindowMs, GameConfig.gameplay.maxCombo);
         this.scoreSystem.addDirectPoints(score);
+        if (score > this.bestScore) {
+            this.bestScore = score;
+        }
         const dangerLimitMs = MutatorSystem.getDangerLimitMs(era, opts);
         this.dangerSystem = new DangerSystem(GameConfig.jar.dangerLineY, GameConfig.gameplay.dangerSettledAgeMs, GameConfig.gameplay.dangerSettledSpeed, dangerLimitMs);
         this.state = 'READY';
