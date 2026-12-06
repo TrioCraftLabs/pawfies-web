@@ -67,7 +67,7 @@ export class AudioService {
             if (this.soundManager) {
                 if (!this.bgmSound) {
                     if (this.soundManager.get('music_calm_loop')) {
-                        this.bgmSound = this.soundManager.add('music_calm_loop', { loop: true, volume: 0.35 });
+                        this.bgmSound = this.soundManager.add('music_calm_loop', { loop: true, volume: 0.68 });
                     }
                 }
                 if (this.bgmSound && !this.bgmSound.isPlaying) {
@@ -90,7 +90,7 @@ export class AudioService {
             return;
         if (this.soundManager && this.soundManager.get('sfx_button')) {
             try {
-                this.soundManager.play('sfx_button', { volume: 0.6 });
+                this.soundManager.play('sfx_button', { volume: 0.9 });
                 return;
             }
             catch { }
@@ -102,7 +102,7 @@ export class AudioService {
         const gain = ctx.createGain();
         const now = ctx.currentTime;
         osc.frequency.setValueAtTime(880, now);
-        gain.gain.setValueAtTime(0.15, now);
+        gain.gain.setValueAtTime(0.25, now);
         gain.gain.exponentialRampToValueAtTime(0.001, now + 0.05);
         osc.connect(gain);
         gain.connect(ctx.destination);
@@ -114,7 +114,7 @@ export class AudioService {
             return;
         if (this.soundManager && this.soundManager.get('sfx_drop')) {
             try {
-                this.soundManager.play('sfx_drop', { volume: 0.65 });
+                this.soundManager.play('sfx_drop', { volume: 0.95 });
                 return;
             }
             catch { }
@@ -128,7 +128,7 @@ export class AudioService {
         osc.type = 'sine';
         osc.frequency.setValueAtTime(440, now);
         osc.frequency.exponentialRampToValueAtTime(220, now + 0.12);
-        gain.gain.setValueAtTime(0.2, now);
+        gain.gain.setValueAtTime(0.35, now);
         gain.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
         osc.connect(gain);
         gain.connect(ctx.destination);
@@ -147,7 +147,7 @@ export class AudioService {
         osc.type = 'triangle';
         osc.frequency.setValueAtTime(140, now);
         osc.frequency.exponentialRampToValueAtTime(60, now + 0.08);
-        gain.gain.setValueAtTime(0.25, now);
+        gain.gain.setValueAtTime(0.35, now);
         gain.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
         osc.connect(gain);
         gain.connect(ctx.destination);
@@ -160,7 +160,7 @@ export class AudioService {
         if (this.soundManager && this.soundManager.get('sfx_merge')) {
             try {
                 const rate = Math.pow(1.06, Math.max(1, Math.min(12, tier)) - 1);
-                this.soundManager.play('sfx_merge', { rate, volume: 0.7 });
+                this.soundManager.play('sfx_merge', { rate, volume: 1.0 });
                 return;
             }
             catch { }
@@ -176,7 +176,7 @@ export class AudioService {
         osc.type = 'sine';
         osc.frequency.setValueAtTime(freq, now);
         osc.frequency.exponentialRampToValueAtTime(freq * 1.5, now + 0.15);
-        gain.gain.setValueAtTime(0.3, now);
+        gain.gain.setValueAtTime(0.42, now);
         gain.gain.exponentialRampToValueAtTime(0.001, now + 0.25);
         osc.connect(gain);
         gain.connect(ctx.destination);
@@ -189,7 +189,7 @@ export class AudioService {
         if (this.soundManager && this.soundManager.get('sfx_combo')) {
             try {
                 const rate = Math.min(1.5, 1 + combo * 0.1);
-                this.soundManager.play('sfx_combo', { rate, volume: 0.75 });
+                this.soundManager.play('sfx_combo', { rate, volume: 1.0 });
                 return;
             }
             catch { }
@@ -205,7 +205,7 @@ export class AudioService {
             const freq = baseFreq * (1 + idx * 0.25);
             osc.type = 'triangle';
             osc.frequency.setValueAtTime(freq, now + offset);
-            gain.gain.setValueAtTime(0.2, now + offset);
+            gain.gain.setValueAtTime(0.32, now + offset);
             gain.gain.exponentialRampToValueAtTime(0.001, now + offset + 0.2);
             osc.connect(gain);
             gain.connect(ctx.destination);
@@ -218,7 +218,7 @@ export class AudioService {
             return;
         if (this.soundManager && this.soundManager.get('sfx_ascension')) {
             try {
-                this.soundManager.play('sfx_ascension', { volume: 0.85 });
+                this.soundManager.play('sfx_ascension', { volume: 1.0 });
                 return;
             }
             catch { }
@@ -234,7 +234,7 @@ export class AudioService {
             const start = now + idx * 0.1;
             osc.type = 'sine';
             osc.frequency.setValueAtTime(freq, start);
-            gain.gain.setValueAtTime(0.25, start);
+            gain.gain.setValueAtTime(0.38, start);
             gain.gain.exponentialRampToValueAtTime(0.001, start + 0.5);
             osc.connect(gain);
             gain.connect(ctx.destination);
@@ -256,7 +256,7 @@ export class AudioService {
             const start = now + idx * 0.15;
             osc.type = 'sine';
             osc.frequency.setValueAtTime(freq, start);
-            gain.gain.setValueAtTime(0.2, start);
+            gain.gain.setValueAtTime(0.32, start);
             gain.gain.exponentialRampToValueAtTime(0.001, start + 0.35);
             osc.connect(gain);
             gain.connect(ctx.destination);
@@ -269,7 +269,7 @@ export class AudioService {
             return;
         if (this.soundManager && this.soundManager.get('sfx_coin')) {
             try {
-                this.soundManager.play('sfx_coin', { volume: 0.7 });
+                this.soundManager.play('sfx_coin', { volume: 0.95 });
                 return;
             }
             catch { }
@@ -283,7 +283,7 @@ export class AudioService {
         osc.type = 'sine';
         osc.frequency.setValueAtTime(987.77, now); // B5
         osc.frequency.setValueAtTime(1318.51, now + 0.08); // E6
-        gain.gain.setValueAtTime(0.2, now);
+        gain.gain.setValueAtTime(0.32, now);
         gain.gain.exponentialRampToValueAtTime(0.001, now + 0.3);
         osc.connect(gain);
         gain.connect(ctx.destination);

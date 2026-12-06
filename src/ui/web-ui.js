@@ -64,7 +64,7 @@ export function initUI(engine) {
   game = engine;
   music = new Audio('assets/audio/music_calm_loop.wav');
   music.loop = true;
-  music.volume = 0.35;
+  music.volume = 0.72;
 
   document.addEventListener('pointerdown', unlock, { once: true });
   document.addEventListener('keydown', unlock, { once: true });
