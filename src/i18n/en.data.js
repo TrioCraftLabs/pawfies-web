@@ -1,5 +1,5 @@
 export default {
-  "app_name": "Pet Evolution",
+  "app_name": "Pet Merge Puzzle",
   "play": "PLAY",
   "score": "SCORE",
   "best": "BEST",

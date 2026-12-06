@@ -1,5 +1,5 @@
 export default {
-  "app_name": "पेट एवोल्यूशन",
+  "app_name": "पेट मर्ज पज़ल",
   "play": "खेलें",
   "score": "स्कोर",
   "best": "सर्वश्रेष्ठ",

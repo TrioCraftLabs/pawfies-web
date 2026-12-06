@@ -1,8 +1,8 @@
 > **Current Android AdMob update:** See [ANDROID-ADMOB.md](ANDROID-ADMOB.md) for the Android-only native SDK, test IDs, build steps and production consent setup. Existing web ad configuration stays in [WEB-ADS.md](WEB-ADS.md). Older instructions below describe previous versions.
 
-# Pawfies — Pet Evolution | HTML5 redesign
+# Pawfies: Pet Merge Puzzle
 
-A browser-first conversion of the supplied Pet Evolution ZIP. No npm packages, TypeScript compiler, Vite, or internet access are required to play from a local static server. Phaser 3.90.0 (the version in the supplied lockfile and extracted from the supplied production bundle) and its Matter physics are retained locally. Phaser is MIT-licensed. The original game assets and source remain subject to the original project's rights; the supplied README states all rights reserved. Verify distribution rights before publication.
+An offline-ready HTML5 & Android Capacitor drop-and-merge pet puzzle game (`com.pawfies.game`, version `1.3.0`). Google Play title: **Pawfies: Pet Merge Puzzle**; Android launcher name: **Pawfies**; Play Store 512×512 PNG icon: [assets/play-store-icon-512.png](assets/play-store-icon-512.png).
 
 ## Start
 

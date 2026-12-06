@@ -1,7 +1,6 @@
 /**
- * Theme.ts — Pet Evolution Design Tokens
+ * Theme.js — Pawfies Design Tokens
  * Style: Claymorphism — Soft 3D, Chunky, Bubbly, Kawaii
- * Inspiration: Floofies + Fruit Merge
  */
 export const Theme = {
     colors: {

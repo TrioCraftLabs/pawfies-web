@@ -1,5 +1,5 @@
 export default {
-  "app_name": "પેટ ઇવોલ્યુશન",
+  "app_name": "પેટ મર્જ પઝલ",
   "play": "રમો",
   "score": "સ્કોર",
   "best": "શ્રેષ્ઠ",
