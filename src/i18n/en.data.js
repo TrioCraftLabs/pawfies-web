@@ -23,6 +23,8 @@ export default {
   "collection": "Collection",
   "daily_reward": "Daily Reward",
   "privacy_policy": "Privacy Policy",
+  "full_privacy_policy": "Full Privacy Policy",
+  "privacy_unavailable": "No regional consent form is required right now. See Privacy Policy below for details.",
   "version": "Version",
   "claim": "CLAIM",
   "claimed": "CLAIMED",

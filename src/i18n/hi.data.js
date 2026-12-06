@@ -23,6 +23,8 @@ export default {
   "collection": "संग्रह",
   "daily_reward": "दैनिक पुरस्कार",
   "privacy_policy": "गोपनीयता नीति",
+  "full_privacy_policy": "पूर्ण गोपनीयता नीति",
+  "privacy_unavailable": "अभी कोई क्षेत्रीय सहमति फ़ॉर्म आवश्यक नहीं है। विवरण के लिए नीचे गोपनीयता नीति देखें।",
   "version": "संस्करण",
   "claim": "प्राप्त करें",
   "claimed": "प्राप्त किया",

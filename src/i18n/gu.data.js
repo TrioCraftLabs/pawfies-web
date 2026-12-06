@@ -23,6 +23,8 @@ export default {
   "collection": "સંગ્રહ",
   "daily_reward": "દૈનિક પુરસ્કાર",
   "privacy_policy": "ગોપનીયતા નીતિ",
+  "full_privacy_policy": "સંપૂર્ણ ગોપનીયતા નીતિ",
+  "privacy_unavailable": "હાલ કોઈ પ્રાદેશિક સંમતિ ફોર્મ જરૂરી નથી. વિગતો માટે નીચે ગોપનીયતા નીતિ જુઓ.",
   "version": "આવૃત્તિ",
   "claim": "મેળવો",
   "claimed": "મેળવી લીધું",

@@ -25,9 +25,9 @@ const bind = (id, fn) => $(id)?.addEventListener('click', fn);
 const img = (t, e = 1, cls = '') => `<img class="${cls}" src="${pet(t, e)}" alt="">`;
 
 const PRIVACY_HTML = `<div class="privacy-copy">
-  <p>This app stores game progress, settings and earned virtual items locally on your device.</p>
-  <p>Android builds integrate Google Mobile Ads and User Messaging Platform (UMP). The current build is configured in Google test ad mode and requests test ads only when permitted by UMP consent.</p>
-  <p>An active internet connection is required to open and play Pawfies. When online and permitted, Google Mobile Ads may process device identifiers, IP address, diagnostics and ad interactions.</p>
+  <p>Pawfies stores your game progress, pet collection, earned coins, and preferences locally on your device without requiring an account or login.</p>
+  <p>On Android, Google Mobile Ads (AdMob) and Google User Messaging Platform (UMP) manage ad consent where required and may process device/advertising identifiers, IP addresses, diagnostics, and ad interactions.</p>
+  <p>You can review regional ad choices in <strong>Settings → Privacy &amp; Ads Consent</strong> when available, or view our full Privacy Policy below.</p>
 </div>`;
 
 const t = (key, params = {}) => i18n.t(key, params);
@@ -1043,8 +1043,9 @@ function goals() {
 }
 
 function showPrivacyDialog(inGame) {
-  dialog('privacy', 'Game privacy notice', PRIVACY_HTML, [
-    ['close', inGame ? 'Back to settings' : 'Close', () => (inGame ? settings(true) : closeModal()), 'primary'],
+  dialog('privacy', t('privacy_policy'), PRIVACY_HTML, [
+    ['full', t('full_privacy_policy'), () => { window.location.assign('./privacy.html'); }],
+    ['close', inGame ? t('back_to_settings') : t('close'), () => (inGame ? settings(true) : closeModal()), 'primary'],
   ]);
 }
 
@@ -1097,7 +1098,7 @@ function settings(inGame) {
   bind('ad-privacy', async () => {
     if (ads.busy) return;
     const ok = await ads.privacyOptions(adHooks(active));
-    toast(ok ? 'Privacy options updated.' : 'No privacy form available right now.');
+    toast(ok ? 'Privacy options updated.' : t('privacy_unavailable'));
   });
 
   for (const [key] of rows) {
